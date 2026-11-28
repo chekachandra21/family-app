@@ -1,0 +1,1 @@
+{"name":"Keluarga Kita","short_name":"Keluarga","description":"Aplikasi bersama keluarga: belanja, jadwal, tugas rumah, dan info penting","start_url": "./","display":"standalone","background_color":"#f6f7f9","theme_color":"#0f766e","orientation":"portrait","icons":[{"src": "./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

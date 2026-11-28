@@ -1,0 +1,43 @@
+{
+  "family_name": "Keluarga Kita",
+  "pin": "1234",
+  "shopping": [
+    {
+      "id": "64db443589ae",
+      "name": "sayur",
+      "qty": "20000",
+      "done": false,
+      "added_by": "ayah",
+      "created_at": 1795861016
+    }
+  ],
+  "schedules": [
+    {
+      "id": "7be4d39f9b9a",
+      "title": "Bayar Listrik / Token",
+      "date": "2026-11-28",
+      "time": "09:00",
+      "category": "Tagihan",
+      "note": "Cek meteran sebelum malam",
+      "added_by": "Ayah",
+      "created_at": 1795860508
+    }
+  ],
+  "chores": [
+    {
+      "id": "751e11146537",
+      "title": "Buang sampah depan",
+      "assignee": "Budi",
+      "done": false,
+      "created_at": 1795860508
+    },
+    {
+      "id": "a64f883af3d5",
+      "title": "Siram tanaman",
+      "assignee": "Ibu",
+      "done": true,
+      "created_at": 1795860488
+    }
+  ],
+  "notes": []
+}
