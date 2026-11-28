@@ -2,7 +2,6 @@ const SUPABASE_URL = "https://kmehywttinojjpjppvnz.supabase.co";
 const SUPABASE_KEY = "sb_publishable_dQrnya6ld1cAKyHLzvV9Pw_v1yLbWf6";
 
 const state = {
-    pin: localStorage.getItem("family_pin") || "",
     name: localStorage.getItem("family_user") || "",
     activeTab: "shopping",
     data: null,
@@ -20,6 +19,10 @@ function esc(str) {
 function makeID() {
     if (crypto.randomUUID) return crypto.randomUUID().slice(0, 12);
     return Math.random().toString(36).slice(2, 12);
+}
+
+function formatRp(n) {
+    return "Rp " + Number(n || 0).toLocaleString("id-ID");
 }
 
 async function sb(path, options = {}) {
@@ -41,22 +44,14 @@ async function sb(path, options = {}) {
     return text ? JSON.parse(text) : null;
 }
 
-async function verifyFamilyPin(pin) {
-    const rows = await sb(`family_settings?id=eq.1&select=family_name,pin`);
-    if (!rows || !rows.length) {
-        throw new Error("Tabel database belum dibuat di Supabase SQL Editor");
-    }
-    if (rows[0].pin !== pin) {
-        throw new Error("PIN keluarga salah");
-    }
-    return rows[0];
-}
-
 function showApp() {
     $("login-screen").classList.add("hidden");
     $("app-screen").classList.remove("hidden");
     $("user-badge").textContent = `Masuk sebagai: ${state.name}`;
-    $("sched-date").value = new Date().toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    $("sched-date").value = today;
+    $("fin-date").value = today;
+    $("fin-month").value = today.slice(0, 7);
     startSync();
     loadData();
 }
@@ -66,8 +61,9 @@ function logout() {
         clearInterval(state.pollTimer);
         state.pollTimer = null;
     }
-    localStorage.removeItem("family_pin");
-    state.pin = "";
+    localStorage.removeItem("family_user");
+    state.name = "";
+    $("login-name").value = "";
     $("app-screen").classList.add("hidden");
     $("settings-modal").classList.add("hidden");
     $("login-screen").classList.remove("hidden");
@@ -76,30 +72,28 @@ function logout() {
 function startSync() {
     if (state.pollTimer) clearInterval(state.pollTimer);
     state.pollTimer = setInterval(() => {
-        if (!document.hidden && state.pin) loadData();
+        if (!document.hidden && state.name) loadData();
     }, 4000);
 }
 
 document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && state.pin) loadData();
+    if (!document.hidden && state.name) loadData();
 });
 
 async function loadData() {
     const dot = $("sync-dot");
     try {
-        const [settings, shopping, schedules, chores, notes] =
+        const [settings, shopping, schedules, chores, notes, finance] =
             await Promise.all([
-                sb("family_settings?id=eq.1&select=family_name,pin"),
+                sb("family_settings?id=eq.1&select=family_name"),
                 sb("shopping_items?select=*&order=created_at.desc"),
                 sb("schedule_items?select=*&order=date.asc,time.asc"),
                 sb("chore_items?select=*&order=created_at.desc"),
                 sb("info_notes?select=*&order=updated_at.desc"),
+                sb(
+                    "finance_items?select=*&order=tx_date.desc,created_at.desc"
+                ).catch(() => null),
             ]);
-
-        if (settings && settings.length && settings[0].pin !== state.pin) {
-            logout();
-            return;
-        }
 
         state.data = {
             family_name:
@@ -109,6 +103,7 @@ async function loadData() {
             schedules: schedules || [],
             chores: chores || [],
             notes: notes || [],
+            finance: finance,
         };
         localStorage.setItem("family_cache", JSON.stringify(state.data));
         dot.classList.add("online");
@@ -129,6 +124,7 @@ function render() {
     $("set-family-name").value = state.data.family_name || "";
 
     renderShopping();
+    renderFinance();
     renderSchedules();
     renderChores();
     renderNotes();
@@ -158,6 +154,61 @@ function renderShopping() {
         <div class="item-meta">Oleh: ${esc(it.added_by || "-")}</div>
       </div>
       <button class="del-btn" onclick="deleteShop('${
+          it.id
+      }')" title="Hapus">🗑️</button>
+    </div>
+  `
+        )
+        .join("");
+}
+
+function renderFinance() {
+    const list = $("finance-list");
+    if (state.data.finance === null) {
+        $("fin-in").textContent = "Rp 0";
+        $("fin-out").textContent = "Rp 0";
+        $("fin-bal").textContent = "Rp 0";
+        list.innerHTML = `<div class="empty-state">Tabel <b>finance_items</b> belum dibuat di Supabase SQL Editor.</div>`;
+        return;
+    }
+
+    const month = $("fin-month").value || new Date().toISOString().slice(0, 7);
+    const items = (state.data.finance || []).filter((it) =>
+        (it.tx_date || "").startsWith(month)
+    );
+
+    let totalIn = 0;
+    let totalOut = 0;
+    for (const it of items) {
+        if (it.type === "in") totalIn += Number(it.amount || 0);
+        else totalOut += Number(it.amount || 0);
+    }
+    const bal = totalIn - totalOut;
+    $("fin-in").textContent = formatRp(totalIn);
+    $("fin-out").textContent = formatRp(totalOut);
+    $("fin-bal").textContent = formatRp(bal);
+
+    if (!items.length) {
+        list.innerHTML = `<div class="empty-state">Belum ada catatan keuangan bulan ini.</div>`;
+        return;
+    }
+
+    list.innerHTML = items
+        .map(
+            (it) => `
+    <div class="item-card">
+      <div class="item-body">
+        <div class="item-title">
+          <span class="badge ${it.type === "out" ? "darurat" : ""}">${
+                it.type === "in" ? "+" : "-"
+            } ${formatRp(it.amount)}</span>
+          ${esc(it.title)}
+        </div>
+        <div class="item-meta">${esc(it.category || "Lainnya")} • 📅 ${esc(
+                it.tx_date
+            )} • Oleh: ${esc(it.added_by || "-")}</div>
+      </div>
+      <button class="del-btn" onclick="deleteFinance('${
           it.id
       }')" title="Hapus">🗑️</button>
     </div>
@@ -299,25 +350,27 @@ window.deleteNote = async (id) => {
     });
     loadData();
 };
+window.deleteFinance = async (id) => {
+    await sb(`finance_items?id=eq.${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+    loadData();
+};
 
 // Event Listeners
-$("login-form").addEventListener("submit", async (e) => {
+$("login-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("login-name").value.trim();
-    const pin = $("login-pin").value.trim();
     const errEl = $("login-error");
     errEl.classList.add("hidden");
-    try {
-        await verifyFamilyPin(pin);
-        state.pin = pin;
-        state.name = name;
-        localStorage.setItem("family_pin", pin);
-        localStorage.setItem("family_user", name);
-        showApp();
-    } catch (err) {
-        errEl.textContent = err.message;
+    if (!name) {
+        errEl.textContent = "Nama panggilan wajib diisi";
         errEl.classList.remove("hidden");
+        return;
     }
+    state.name = name;
+    localStorage.setItem("family_user", name);
+    showApp();
 });
 
 $("form-shopping").addEventListener("submit", async (e) => {
@@ -342,6 +395,30 @@ $("btn-clear-shop").addEventListener("click", async () => {
     await sb("shopping_items?done=eq.true", { method: "DELETE" });
     loadData();
 });
+
+$("form-finance").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const amount = parseInt($("fin-amount").value, 10);
+    if (!amount || amount <= 0) return;
+    await sb("finance_items", {
+        method: "POST",
+        body: JSON.stringify({
+            id: makeID(),
+            type: $("fin-type").value,
+            amount,
+            title: $("fin-title").value.trim(),
+            category: $("fin-cat").value,
+            tx_date: $("fin-date").value,
+            added_by: state.name,
+            created_at: Math.floor(Date.now() / 1000),
+        }),
+    });
+    $("fin-amount").value = "";
+    $("fin-title").value = "";
+    loadData();
+});
+
+$("fin-month").addEventListener("change", renderFinance);
 
 $("form-schedule").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -425,18 +502,10 @@ $("btn-logout").addEventListener("click", logout);
 $("form-settings").addEventListener("submit", async (e) => {
     e.preventDefault();
     const familyName = $("set-family-name").value.trim();
-    const newPin = $("set-new-pin").value.trim();
-    const payload = { family_name: familyName };
-    if (newPin) payload.pin = newPin;
     await sb("family_settings?id=eq.1", {
         method: "PATCH",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ family_name: familyName }),
     });
-    if (newPin) {
-        state.pin = newPin;
-        localStorage.setItem("family_pin", newPin);
-    }
-    $("set-new-pin").value = "";
     $("settings-modal").classList.add("hidden");
     loadData();
 });
@@ -446,8 +515,6 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
-if (state.pin && state.name) {
+if (state.name) {
     showApp();
-} else if (state.name) {
-    $("login-name").value = state.name;
 }

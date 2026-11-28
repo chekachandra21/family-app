@@ -21,15 +21,11 @@
     <div class="login-card">
       <div class="login-icon">🏠</div>
       <h1>Keluarga Kita</h1>
-      <p class="muted">Masukkan nama panggilan &amp; PIN keluarga</p>
+      <p class="muted">Masukkan nama panggilan untuk masuk</p>
       <form id="login-form">
         <label class="field">
           <span>Nama Panggilan</span>
           <input type="text" id="login-name" placeholder="Contoh: Ayah, Ibu, Budi" required />
-        </label>
-        <label class="field">
-          <span>PIN Keluarga</span>
-          <input type="password" id="login-pin" inputmode="numeric" placeholder="Default: 1234" required />
         </label>
         <div id="login-error" class="error-msg hidden"></div>
         <button type="submit" class="btn btn-primary btn-block">Masuk</button>
@@ -66,6 +62,53 @@
           <button id="btn-clear-shop" class="btn-link">Hapus yang selesai</button>
         </div>
         <div id="shopping-list" class="list"></div>
+      </section>
+
+      <!-- TAB KEUANGAN -->
+      <section id="tab-finance" class="tab-panel hidden">
+        <div class="summary-grid">
+          <div class="summary-box">
+            <div class="summary-label">Pemasukan</div>
+            <div id="fin-in" class="summary-val val-in">Rp 0</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-label">Pengeluaran</div>
+            <div id="fin-out" class="summary-val val-out">Rp 0</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-label">Saldo</div>
+            <div id="fin-bal" class="summary-val val-bal">Rp 0</div>
+          </div>
+        </div>
+
+        <form id="form-finance" class="card add-form">
+          <div class="form-row">
+            <select id="fin-type" class="qty-input">
+              <option value="out">Pengeluaran</option>
+              <option value="in">Pemasukan</option>
+            </select>
+            <input type="number" id="fin-amount" inputmode="numeric" min="1" placeholder="Nominal (Rp)" required />
+          </div>
+          <input type="text" id="fin-title" placeholder="Keterangan (cth: Beli gas, Listrik, Gaji)" required />
+          <div class="form-row">
+            <select id="fin-cat">
+              <option value="Dapur/Makan">Dapur/Makan</option>
+              <option value="Tagihan">Tagihan</option>
+              <option value="Transport">Transport</option>
+              <option value="Kesehatan">Kesehatan</option>
+              <option value="Gaji/Masuk">Gaji/Masuk</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+            <input type="date" id="fin-date" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">+ Catat Keuangan</button>
+        </form>
+
+        <div class="section-head">
+          <h2>Laporan Keuangan</h2>
+          <input type="month" id="fin-month" class="month-input" />
+        </div>
+        <div id="finance-list" class="list"></div>
       </section>
 
       <!-- TAB JADWAL -->
@@ -133,11 +176,15 @@
       </section>
     </main>
 
-    <!-- Navigasi Bawah (4 Tab Ramah Keluarga) -->
+    <!-- Navigasi Bawah (5 Tab Ramah Keluarga) -->
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="shopping">
         <span class="nav-icon">🛒</span>
         <span>Belanja</span>
+      </button>
+      <button class="nav-btn" data-tab="finance">
+        <span class="nav-icon">💰</span>
+        <span>Keuangan</span>
       </button>
       <button class="nav-btn" data-tab="schedule">
         <span class="nav-icon">📅</span>
@@ -165,10 +212,6 @@
         <label class="field">
           <span>Nama Keluarga</span>
           <input type="text" id="set-family-name" required />
-        </label>
-        <label class="field">
-          <span>Ganti PIN Baru (kosongkan jika tetap)</span>
-          <input type="password" id="set-new-pin" inputmode="numeric" placeholder="PIN baru..." />
         </label>
         <button type="submit" class="btn btn-primary btn-block">Simpan Pengaturan</button>
       </form>

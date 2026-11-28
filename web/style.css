@@ -75,7 +75,9 @@ body {
   font-weight: 600;
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
   width: 100%;
   padding: 12px 14px;
   border: 1.5px solid var(--border);
@@ -86,7 +88,9 @@ input, select, textarea {
   color: var(--text);
 }
 
-input:focus, select:focus, textarea:focus {
+input:focus,
+select:focus,
+textarea:focus {
   outline: none;
   border-color: var(--primary);
 }
@@ -346,7 +350,7 @@ input:focus, select:focus, textarea:focus {
   background: var(--card);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 6px 0 env(safe-area-inset-bottom, 8px);
   z-index: 20;
 }
@@ -397,4 +401,50 @@ input:focus, select:focus, textarea:focus {
   border: none;
   border-top: 1px solid var(--border);
   margin: 16px 0;
+}
+
+/* Keuangan */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.summary-box {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.summary-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.summary-val {
+  font-size: 14px;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.val-in {
+  color: #059669;
+}
+
+.val-out {
+  color: var(--danger);
+}
+
+.val-bal {
+  color: var(--primary);
+}
+
+.month-input {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 14px;
 }
