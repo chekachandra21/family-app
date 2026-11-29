@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Tugas Anak" />
+  <title>Daftar Tugas Keluarga</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body>
+  <div class="app-screen">
+    <header class="topbar">
+      <div>
+        <h1>Daftar Tugas</h1>
+        <small id="week-badge" class="muted">Reset mingguan otomatis</small>
+      </div>
+      <div class="topbar-actions">
+        <span id="sync-dot" class="sync-dot" title="Status Sinkronisasi"></span>
+        <a href="./index.html" class="icon-btn nav-home-link" title="Buka Aplikasi Utama">🏠</a>
+      </div>
+    </header>
+
+    <main class="content tugas-content">
+      <div class="card tugas-toolbar">
+        <div class="tugas-stats">
+          <span id="tugas-progress" class="badge">0 / 0 selesai</span>
+          <button id="btn-reset-week" class="btn-link" type="button">↻ Reset Tugas</button>
+        </div>
+        <div class="filter-chips" id="assignee-filters">
+          <button type="button" class="chip active" data-filter="all">Semua</button>
+          <button type="button" class="chip" data-filter="Anak 6 Tahun (Kapten)">Anak 6 Tahun (Kapten)</button>
+          <button type="button" class="chip" data-filter="Anak 4 Tahun">Anak 4 Tahun</button>
+        </div>
+      </div>
+
+      <div id="tugas-board" class="tugas-board"></div>
+    </main>
+  </div>
+
+  <script src="./routine-chores.js"></script>
+  <script src="./tugas.js"></script>
+</body>
+
+</html>

@@ -84,7 +84,7 @@ document.addEventListener("visibilitychange", () => {
 async function loadData() {
     const dot = $("sync-dot");
     try {
-        const [settings, shopping, schedules, chores, notes, finance] =
+        const [settings, shopping, schedules, rawChores, notes, finance] =
             await Promise.all([
                 sb("family_settings?id=eq.1&select=family_name"),
                 sb("shopping_items?select=*&order=created_at.desc"),
@@ -96,13 +96,23 @@ async function loadData() {
                 ).catch(() => null),
             ]);
 
+        let chores = rawChores || [];
+        if (typeof syncWeeklyChores === "function") {
+            const changed = await syncWeeklyChores(sb, chores);
+            if (changed) {
+                chores =
+                    (await sb("chore_items?select=*&order=created_at.desc")) ||
+                    [];
+            }
+        }
+
         state.data = {
             family_name:
                 (settings && settings[0] && settings[0].family_name) ||
                 "Keluarga Kita",
             shopping: shopping || [],
             schedules: schedules || [],
-            chores: chores || [],
+            chores: chores,
             notes: notes || [],
             finance: finance,
         };
@@ -280,10 +290,23 @@ function renderChores() {
         list.innerHTML = `<div class="empty-state">Belum ada tugas rumah.</div>`;
         return;
     }
+    const routineGroupMap = new Map();
+    if (
+        typeof WEEKLY_CHORES !== "undefined" &&
+        typeof WEEKLY_CHORE_GROUPS !== "undefined"
+    ) {
+        const groupLabelMap = new Map(
+            WEEKLY_CHORE_GROUPS.map((g) => [g.id, g.label])
+        );
+        for (const rt of WEEKLY_CHORES) {
+            routineGroupMap.set(rt.id, groupLabelMap.get(rt.group) || "");
+        }
+    }
     const sorted = [...items].sort((a, b) => Number(a.done) - Number(b.done));
     list.innerHTML = sorted
-        .map(
-            (it) => `
+        .map((it) => {
+            const grpLabel = routineGroupMap.get(it.id);
+            return `
     <div class="item-card ${it.done ? "done" : ""}">
       <button class="check-btn ${
           it.done ? "checked" : ""
@@ -291,7 +314,9 @@ function renderChores() {
                 it.done ? "✓" : ""
             }</button>
       <div class="item-body">
-        <div class="item-title">${esc(it.title)}</div>
+        <div class="item-title">${
+            grpLabel ? `<span class="badge">${esc(grpLabel)}</span>` : ""
+        }${esc(it.title)}</div>
         <div class="item-meta">Penanggung jawab: ${esc(
             it.assignee || "Semua"
         )}</div>
@@ -300,8 +325,8 @@ function renderChores() {
           it.id
       }')" title="Hapus">🗑️</button>
     </div>
-  `
-        )
+  `;
+        })
         .join("");
 }
 

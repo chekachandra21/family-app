@@ -165,13 +165,19 @@
         <form id="form-chore" class="card add-form">
           <div class="form-row">
             <input type="text" id="chore-title" placeholder="Tugas rumah (cth: Cuci piring)" required />
-            <input type="text" id="chore-assignee" placeholder="Penanggung jawab" class="qty-input" />
+            <input type="text" id="chore-assignee" list="chore-assignee-list" placeholder="Penanggung jawab"
+              class="qty-input" />
           </div>
+          <datalist id="chore-assignee-list">
+            <option value="Anak 6 Tahun (Kapten)"></option>
+            <option value="Anak 4 Tahun"></option>
+          </datalist>
           <button type="submit" class="btn btn-primary btn-block">+ Tambah Tugas</button>
         </form>
 
         <div class="section-head">
           <h2>Tugas Rumah</h2>
+          <a href="./tugas.html" class="btn-link">📋 Papan Tugas</a>
         </div>
         <div id="chore-list" class="list"></div>
       </section>
@@ -248,6 +254,7 @@
     </div>
   </div>
 
+  <script src="./routine-chores.js"></script>
   <script src="./app.js"></script>
 </body>
 
