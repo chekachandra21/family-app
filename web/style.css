@@ -1,2 +1,533 @@
-< !DOCTYPE html><html lang="id"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /><meta name="theme-color" content="#0f766e" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="default" /><meta name="apple-mobile-web-app-title" content="Keluarga" /><title>Keluarga Kita</title><link rel="manifest" href="./manifest.webmanifest" /><link rel="icon" href="./icon.svg" type="image/svg+xml" /><link rel="apple-touch-icon" href="./icon.svg" /><link rel="stylesheet" href="./style.css" /></head><body>< !-- Layar Login --><div id="login-screen" class="login-screen"><div class="login-card"><div class="login-icon">🏠</div><h1>Keluarga Kita</h1><p class="muted">Masukkan nama panggilan untuk masuk</p><form id="login-form"><label class="field"><span>Nama Panggilan</span><input type="text" id="login-name" placeholder="Contoh: Ayah, Ibu, Budi" required /></label><div id="login-error" class="error-msg hidden"></div><button type="submit" class="btn btn-primary btn-block">Masuk</button></form></div></div>< !-- Aplikasi Utama --><div id="app-screen" class="app-screen hidden"><header class="topbar"><div><h1 id="family-title">Keluarga Kita</h1><small id="user-badge" class="muted"></small></div><div class="topbar-actions"><span id="sync-dot" class="sync-dot" title="Status Sinkronisasi"></span><button id="btn-settings" class="icon-btn" title="Pengaturan">⚙️</button></div></header><main class="content">< !-- TAB BELANJA --><section id="tab-shopping" class="tab-panel"><form id="form-shopping" class="card add-form"><div class="form-row"><input type="text" id="shop-name" placeholder="Tambah barang belanja..." required /><input type="text" id="shop-qty" placeholder="Jumlah (opsional)" class="qty-input" /></div><button type="submit" class="btn btn-primary btn-block">+Tambah Belanjaan</button></form><div class="section-head"><h2>Daftar Belanja</h2><button id="btn-clear-shop" class="btn-link">Hapus yang selesai</button></div><div id="shopping-list" class="list"></div></section>< !-- TAB KEUANGAN --><section id="tab-finance" class="tab-panel hidden"><div class="summary-grid"><div class="summary-box"><div class="summary-label">Pemasukan Bulan Ini</div><div id="fin-in" class="summary-val val-in">Rp 0</div></div><div class="summary-box"><div class="summary-label">Pengeluaran Bulan Ini</div><div id="fin-out" class="summary-val val-out">Rp 0</div></div><div class="summary-box"><div class="summary-label">Selisih Bulan Ini</div><div id="fin-bal" class="summary-val val-bal">Rp 0</div></div></div><form id="form-finance" class="card add-form"><div class="form-row"><select id="fin-type" class="qty-input"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select><input type="number" id="fin-amount" inputmode="numeric" min="1" placeholder="Nominal (Rp)" required /></div><input type="text" id="fin-title" placeholder="Keterangan (cth: Beli gas, Listrik, Gaji)" required /><div class="form-row"><select id="fin-cat"><option value="Dapur/Makan">Dapur/Makan</option><option value="Tagihan">Tagihan</option><option value="Transport">Transport</option><option value="Kesehatan">Kesehatan</option><option value="Gaji/Masuk">Gaji/Masuk</option><option value="Lainnya">Lainnya</option></select><input type="date" id="fin-date" required /></div><button type="submit" class="btn btn-primary btn-block">+Catat Keuangan</button></form><div class="section-head"><h2>Laporan Per Tanggal</h2></div><div class="card add-form range-card"><div class="form-row"><span class="range-tag">Dari Tanggal</span><input type="date" id="fin-date-start" /><span class="range-tag">Sampai Tanggal</span><input type="date" id="fin-date-end" /></div><div class="summary-grid range-summary"><div class="summary-box sub-box"><div class="summary-label">Pemasukan</div><div id="fin-range-in" class="summary-val val-in">Rp 0</div></div><div class="summary-box sub-box"><div class="summary-label">Pengeluaran</div><div id="fin-range-out" class="summary-val val-out">Rp 0</div></div><div class="summary-box sub-box"><div class="summary-label">Selisih</div><div id="fin-range-bal" class="summary-val val-bal">Rp 0</div></div></div></div><div id="finance-list" class="list"></div></section>< !-- TAB JADWAL --><section id="tab-schedule" class="tab-panel hidden"><form id="form-schedule" class="card add-form"><input type="text" id="sched-title" placeholder="Judul jadwal / tagihan..." required /><div class="form-row"><input type="date" id="sched-date" required /><input type="time" id="sched-time" /></div><div class="form-row"><select id="sched-cat"><option value="Acara">Acara</option><option value="Tagihan">Tagihan</option><option value="Antar-Jemput">Antar-Jemput</option><option value="Kesehatan">Kesehatan</option></select><input type="text" id="sched-note" placeholder="Catatan singkat..." /></div><button type="submit" class="btn btn-primary btn-block">+Simpan Jadwal</button></form><div class="section-head"><h2>Jadwal Mendatang</h2></div><div id="schedule-list" class="list"></div></section>< !-- TAB TUGAS RUMAH --><section id="tab-chores" class="tab-panel hidden"><form id="form-chore" class="card add-form"><div class="form-row"><input type="text" id="chore-title" placeholder="Tugas rumah (cth: Cuci piring)" required /><input type="text" id="chore-assignee" list="chore-assignee-list" placeholder="Penanggung jawab" class="qty-input" /></div><datalist id="chore-assignee-list"><option value="Anak 6 Tahun (Kapten)"></option><option value="Anak 4 Tahun"></option></datalist><button type="submit" class="btn btn-primary btn-block">+Tambah Tugas</button></form><div class="section-head"><h2>Tugas Rumah</h2><a href="./tugas.html" class="btn-link">📋 Papan Tugas</a></div><div id="chore-list" class="list"></div></section>< !-- TAB INFO PENTING --><section id="tab-notes" class="tab-panel hidden"><form id="form-note" class="card add-form"><div class="form-row"><input type="text" id="note-title" placeholder="Judul (cth: ID PLN / Alergi)" required /><select id="note-cat" class="qty-input"><option value="Rumah">Rumah</option><option value="Darurat">Darurat</option><option value="Kesehatan">Kesehatan</option><option value="Lainnya">Lainnya</option></select></div><textarea id="note-content" rows="3" placeholder="Tulis detail info penting di sini..." required></textarea><button type="submit" class="btn btn-primary btn-block">+Simpan Info</button></form><div class="section-head"><h2>Catatan &amp;
-Info Penting</h2></div><div id="note-list" class="list"></div></section></main>< !-- Navigasi Bawah (5 Tab Ramah Keluarga) --><nav class="bottom-nav"><button class="nav-btn active" data-tab="shopping"><span class="nav-icon">🛒</span><span>Belanja</span></button><button class="nav-btn" data-tab="finance"><span class="nav-icon">💰</span><span>Keuangan</span></button><button class="nav-btn" data-tab="schedule"><span class="nav-icon">📅</span><span>Jadwal</span></button><button class="nav-btn" data-tab="chores"><span class="nav-icon">🧹</span><span>Tugas</span></button><button class="nav-btn" data-tab="notes"><span class="nav-icon">📌</span><span>Info</span></button></nav></div>< !-- Modal Pengaturan --><div id="settings-modal" class="modal hidden"><div class="modal-card"><div class="section-head"><h2>Pengaturan Keluarga</h2><button id="btn-close-settings" class="icon-btn">✕</button></div><form id="form-settings" class="add-form"><label class="field"><span>Nama Keluarga</span><input type="text" id="set-family-name" required /></label><button type="submit" class="btn btn-primary btn-block">Simpan Pengaturan</button></form><hr /><p class="muted small-text"><strong>Tips Pasang di HP:</strong><br />• iPhone (Safari): Tekan tombol Bagikan (Share) → <em>Add to Home Screen</em><br />• Android (Chrome): Tekan menu ⋮ → <em>Add to Home screen / Install app</em></p><button id="btn-logout" class="btn btn-danger btn-block">Keluar / Ganti Nama</button></div></div><script src="./app.js"></script></body></html>
+:root {
+  --bg: #f3f5f7;
+  --card: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --primary: #0f766e;
+  --primary-dark: #0d5e58;
+  --danger: #dc2626;
+  --border: #e5e7eb;
+  --radius: 14px;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small-text {
+  font-size: 13px;
+}
+
+/* Login */
+.login-screen {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card);
+  padding: 28px 22px;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  text-align: center;
+}
+
+.login-icon {
+  font-size: 48px;
+  margin-bottom: 6px;
+}
+
+.login-card h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-size: 16px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--text);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.btn {
+  border: none;
+  border-radius: 12px;
+  padding: 13px 16px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:active {
+  background: var(--primary-dark);
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: var(--danger);
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 6px;
+  text-decoration: none;
+}
+
+.error-msg {
+  color: var(--danger);
+  background: #fee2e2;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+/* App Layout */
+.app-screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  margin: 0 auto;
+  background: var(--bg);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--card);
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sync-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.sync-dot.online {
+  background: #10b981;
+}
+
+.icon-btn {
+  background: #f3f4f6;
+  border: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.content {
+  flex: 1;
+  padding: 14px 14px 90px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+.add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.form-row {
+  display: flex;
+  gap: 8px;
+}
+
+.form-row > * {
+  min-width: 0;
+}
+
+.qty-input {
+  max-width: 42%;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 2px 10px;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.item-card.done {
+  opacity: 0.6;
+}
+
+.item-card.done .item-title {
+  text-decoration: line-through;
+}
+
+.check-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  border-radius: 8px;
+  border: 2px solid var(--primary);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: bold;
+  color: #fff;
+  cursor: pointer;
+}
+
+.check-btn.checked {
+  background: var(--primary);
+}
+
+.item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-title {
+  font-weight: 600;
+  font-size: 16px;
+  word-break: break-word;
+}
+
+.item-meta {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6f4f1;
+  color: var(--primary);
+  margin-right: 6px;
+}
+
+.badge.darurat {
+  background: #fee2e2;
+  color: var(--danger);
+}
+
+.del-btn {
+  background: none;
+  border: none;
+  color: #9ca3af;
+  font-size: 18px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.del-btn:hover {
+  color: var(--danger);
+}
+
+.note-content {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  font-size: 15px;
+  color: #374151;
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  padding: 28px 12px;
+  background: var(--card);
+  border-radius: var(--radius);
+}
+
+/* Bottom Navigation */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 640px;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 0 env(safe-area-inset-bottom, 8px);
+  z-index: 20;
+}
+
+.nav-btn {
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nav-btn .nav-icon {
+  font-size: 22px;
+}
+
+.nav-btn.active {
+  color: var(--primary);
+}
+
+/* Modal */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.modal-card hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+/* Keuangan */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.summary-box {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.summary-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.summary-val {
+  font-size: 14px;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.val-in {
+  color: #059669;
+}
+
+.val-out {
+  color: var(--danger);
+}
+
+.val-bal {
+  color: var(--primary);
+}
+
+.month-input {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.range-card {
+  margin-bottom: 12px;
+}
+
+.range-tag {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+}
+
+.range-summary {
+  margin-bottom: 0;
+}
+
+.sub-box {
+  background: var(--bg);
+  box-shadow: none;
+}
+
+/* Halaman Khusus Tugas */
+.tugas-content {
+  padding-bottom: 32px;
+}
+
+.nav-home-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.tugas-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tugas-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  border: 1.5px solid var(--border);
+  background: #fff;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.tugas-board {
+  display: flex;
+  flex-direction: column;
+}
