@@ -448,3 +448,31 @@ textarea:focus {
   padding: 6px 10px;
   font-size: 14px;
 }
+
+.range-card {
+  margin-bottom: 12px;
+}
+
+.range-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.range-field input {
+  padding: 9px 10px;
+  font-size: 14px;
+}
+
+.range-summary {
+  margin-bottom: 0;
+}
+
+.sub-box {
+  background: var(--bg);
+  box-shadow: none;
+}

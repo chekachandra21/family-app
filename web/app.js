@@ -51,7 +51,8 @@ function showApp() {
     const today = new Date().toISOString().slice(0, 10);
     $("sched-date").value = today;
     $("fin-date").value = today;
-    $("fin-filter-date").value = today;
+    $("fin-date-start").value = today;
+    $("fin-date-end").value = today;
     startSync();
     loadData();
 }
@@ -168,30 +169,52 @@ function renderFinance() {
         $("fin-in").textContent = "Rp 0";
         $("fin-out").textContent = "Rp 0";
         $("fin-bal").textContent = "Rp 0";
+        $("fin-range-in").textContent = "Rp 0";
+        $("fin-range-out").textContent = "Rp 0";
+        $("fin-range-bal").textContent = "Rp 0";
         list.innerHTML = `<div class="empty-state">Tabel <b>finance_items</b> belum dibuat di Supabase SQL Editor.</div>`;
         return;
     }
 
-    const selectedDate =
-        $("fin-filter-date").value || new Date().toISOString().slice(0, 10);
-    const items = (state.data.finance || []).filter(
-        (it) => it.tx_date === selectedDate
+    const allFinance = state.data.finance || [];
+    const today = new Date().toISOString().slice(0, 10);
+    const currentMonth = today.slice(0, 7);
+
+    let monthIn = 0;
+    let monthOut = 0;
+    for (const it of allFinance) {
+        if ((it.tx_date || "").startsWith(currentMonth)) {
+            if (it.type === "in") monthIn += Number(it.amount || 0);
+            else monthOut += Number(it.amount || 0);
+        }
+    }
+    $("fin-in").textContent = formatRp(monthIn);
+    $("fin-out").textContent = formatRp(monthOut);
+    $("fin-bal").textContent = formatRp(monthIn - monthOut);
+
+    const startVal = $("fin-date-start").value || today;
+    const endVal = $("fin-date-end").value || startVal;
+    const low = startVal <= endVal ? startVal : endVal;
+    const high = startVal <= endVal ? endVal : startVal;
+
+    const items = allFinance.filter(
+        (it) => it.tx_date >= low && it.tx_date <= high
     );
 
-    let totalIn = 0;
-    let totalOut = 0;
+    let rangeIn = 0;
+    let rangeOut = 0;
     for (const it of items) {
-        if (it.type === "in") totalIn += Number(it.amount || 0);
-        else totalOut += Number(it.amount || 0);
+        if (it.type === "in") rangeIn += Number(it.amount || 0);
+        else rangeOut += Number(it.amount || 0);
     }
-    const bal = totalIn - totalOut;
-    $("fin-in").textContent = formatRp(totalIn);
-    $("fin-out").textContent = formatRp(totalOut);
-    $("fin-bal").textContent = formatRp(bal);
+    $("fin-range-in").textContent = formatRp(rangeIn);
+    $("fin-range-out").textContent = formatRp(rangeOut);
+    $("fin-range-bal").textContent = formatRp(rangeIn - rangeOut);
 
     if (!items.length) {
+        const label = low === high ? low : `${low} s/d ${high}`;
         list.innerHTML = `<div class="empty-state">Belum ada catatan keuangan pada tanggal ${esc(
-            selectedDate
+            label
         )}.</div>`;
         return;
     }
@@ -419,11 +442,15 @@ $("form-finance").addEventListener("submit", async (e) => {
     });
     $("fin-amount").value = "";
     $("fin-title").value = "";
-    $("fin-filter-date").value = txDate;
+    const curStart = $("fin-date-start").value;
+    const curEnd = $("fin-date-end").value;
+    if (!curStart || txDate < curStart) $("fin-date-start").value = txDate;
+    if (!curEnd || txDate > curEnd) $("fin-date-end").value = txDate;
     loadData();
 });
 
-$("fin-filter-date").addEventListener("change", renderFinance);
+$("fin-date-start").addEventListener("change", renderFinance);
+$("fin-date-end").addEventListener("change", renderFinance);
 
 $("form-schedule").addEventListener("submit", async (e) => {
     e.preventDefault();
