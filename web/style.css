@@ -218,6 +218,10 @@ textarea:focus {
   gap: 8px;
 }
 
+.form-row>* {
+  min-width: 0;
+}
+
 .qty-input {
   max-width: 42%;
 }
@@ -453,8 +457,14 @@ textarea:focus {
   margin-bottom: 12px;
 }
 
+.range-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .range-field {
-  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -464,8 +474,11 @@ textarea:focus {
 }
 
 .range-field input {
-  padding: 9px 10px;
-  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 6px;
+  font-size: 13px;
 }
 
 .range-summary {
