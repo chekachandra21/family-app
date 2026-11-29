@@ -51,7 +51,7 @@ function showApp() {
     const today = new Date().toISOString().slice(0, 10);
     $("sched-date").value = today;
     $("fin-date").value = today;
-    $("fin-month").value = today.slice(0, 7);
+    $("fin-filter-date").value = today;
     startSync();
     loadData();
 }
@@ -172,9 +172,10 @@ function renderFinance() {
         return;
     }
 
-    const month = $("fin-month").value || new Date().toISOString().slice(0, 7);
-    const items = (state.data.finance || []).filter((it) =>
-        (it.tx_date || "").startsWith(month)
+    const selectedDate =
+        $("fin-filter-date").value || new Date().toISOString().slice(0, 10);
+    const items = (state.data.finance || []).filter(
+        (it) => it.tx_date === selectedDate
     );
 
     let totalIn = 0;
@@ -189,7 +190,9 @@ function renderFinance() {
     $("fin-bal").textContent = formatRp(bal);
 
     if (!items.length) {
-        list.innerHTML = `<div class="empty-state">Belum ada catatan keuangan bulan ini.</div>`;
+        list.innerHTML = `<div class="empty-state">Belum ada catatan keuangan pada tanggal ${esc(
+            selectedDate
+        )}.</div>`;
         return;
     }
 
@@ -400,6 +403,7 @@ $("form-finance").addEventListener("submit", async (e) => {
     e.preventDefault();
     const amount = parseInt($("fin-amount").value, 10);
     if (!amount || amount <= 0) return;
+    const txDate = $("fin-date").value;
     await sb("finance_items", {
         method: "POST",
         body: JSON.stringify({
@@ -408,17 +412,18 @@ $("form-finance").addEventListener("submit", async (e) => {
             amount,
             title: $("fin-title").value.trim(),
             category: $("fin-cat").value,
-            tx_date: $("fin-date").value,
+            tx_date: txDate,
             added_by: state.name,
             created_at: Math.floor(Date.now() / 1000),
         }),
     });
     $("fin-amount").value = "";
     $("fin-title").value = "";
+    $("fin-filter-date").value = txDate;
     loadData();
 });
 
-$("fin-month").addEventListener("change", renderFinance);
+$("fin-filter-date").addEventListener("change", renderFinance);
 
 $("form-schedule").addEventListener("submit", async (e) => {
     e.preventDefault();
