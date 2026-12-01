@@ -1,9 +1,8 @@
-const CACHE_NAME = "keluarga-v11";
+const CACHE_NAME = "keluarga-v13";
 const SHELL_FILES = [
     "./",
     "./index.html",
     "./style.css",
-    "./routine-chores.js",
     "./app.js",
     "./manifest.webmanifest",
     "./icon.svg",

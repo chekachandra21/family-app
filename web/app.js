@@ -1,12 +1,14 @@
 const SUPABASE_URL = "https://kmehywttinojjpjppvnz.supabase.co";
 const SUPABASE_KEY = "sb_publishable_dQrnya6ld1cAKyHLzvV9Pw_v1yLbWf6";
-const DEFAULT_MEMBERS = ["Mamah", "Papah", "Fatia", "Fauzia"];
+const DEFAULT_MEMBERS = ["Mamah", "Papah", "Kakak", "Teteh"];
+const PARENT_NAMES = new Set(["Mamah", "Papah"]);
 
 const state = {
     name: localStorage.getItem("family_user") || "",
     members: [...DEFAULT_MEMBERS],
     activeTab: "shopping",
     choreFilter: "all",
+    choreRepeatFilter: "all",
     scheduleFilter: "all",
     editing: {
         shopping: null,
@@ -36,6 +38,10 @@ function formatRp(n) {
     return "Rp " + Number(n || 0).toLocaleString("id-ID");
 }
 
+function isParent() {
+    return PARENT_NAMES.has(state.name);
+}
+
 async function sb(path, options = {}) {
     const headers = {
         apikey: SUPABASE_KEY,
@@ -55,20 +61,34 @@ async function sb(path, options = {}) {
     return text ? JSON.parse(text) : null;
 }
 
+function normalizeMemberNames(list) {
+    const rename = { fatia: "Kakak", fauzia: "Teteh" };
+    const out = [];
+    const seen = new Set();
+    for (const raw of list) {
+        const clean = String(raw || "").trim();
+        if (!clean) continue;
+        const mapped = rename[clean.toLowerCase()] || clean;
+        const key = mapped.toLowerCase();
+        if (!seen.has(key)) {
+            seen.add(key);
+            out.push(mapped);
+        }
+    }
+    return out;
+}
+
 async function fetchAllowedMembers() {
     try {
         const rows = await sb("family_members?select=id,name&order=id.asc");
         if (Array.isArray(rows) && rows.length > 0) {
-            const names = rows
-                .map((r) => String(r.name || "").trim())
-                .filter(Boolean);
+            const names = normalizeMemberNames(rows.map((r) => r.name));
             if (names.length > 0) {
                 state.members = names;
                 localStorage.setItem(
                     "family_members_cache",
                     JSON.stringify(names)
                 );
-                syncMemberDatalist();
                 return names;
             }
         }
@@ -78,25 +98,15 @@ async function fetchAllowedMembers() {
             try {
                 const parsed = JSON.parse(cached);
                 if (Array.isArray(parsed) && parsed.length > 0) {
-                    state.members = parsed;
-                    syncMemberDatalist();
-                    return parsed;
+                    const names = normalizeMemberNames(parsed);
+                    state.members = names;
+                    return names;
                 }
             } catch {}
         }
     }
     state.members = [...DEFAULT_MEMBERS];
-    syncMemberDatalist();
     return state.members;
-}
-
-function syncMemberDatalist() {
-    const dl = $("login-member-list");
-    if (dl) {
-        dl.innerHTML = state.members
-            .map((m) => `<option value="${esc(m)}"></option>`)
-            .join("");
-    }
 }
 
 function matchMemberName(inputName, members = state.members) {
@@ -134,8 +144,8 @@ const WEEKDAY_NAMES = [
     "Sabtu",
 ];
 
-function initScheduleMonthdayOptions() {
-    const sel = $("sched-monthday");
+function initMonthdayOptions(selectId) {
+    const sel = $(selectId);
     if (!sel || sel.options.length > 0) return;
     sel.innerHTML = Array.from({ length: 31 }, (_, i) => {
         const d = i + 1;
@@ -143,12 +153,12 @@ function initScheduleMonthdayOptions() {
     }).join("");
 }
 
-function updateScheduleWhenInputs() {
-    const repeat = $("sched-repeat")?.value || "sekali";
-    const row = $("sched-when-row");
-    const dateEl = $("sched-date");
-    const weekEl = $("sched-weekday");
-    const monthEl = $("sched-monthday");
+function updateWhenInputs(prefix, defaultMode) {
+    const repeat = $(`${prefix}-repeat`)?.value || defaultMode;
+    const row = $(`${prefix}-when-row`);
+    const dateEl = $(`${prefix}-date`);
+    const weekEl = $(`${prefix}-weekday`);
+    const monthEl = $(`${prefix}-monthday`);
     if (!row || !dateEl || !weekEl || !monthEl) return;
 
     dateEl.classList.add("hidden");
@@ -171,8 +181,8 @@ function updateScheduleWhenInputs() {
     }
 }
 
-function resolveScheduleDate() {
-    const repeat = $("sched-repeat").value || "sekali";
+function resolveRepeatDate(prefix, defaultMode) {
+    const repeat = $(`${prefix}-repeat`)?.value || defaultMode;
     const now = new Date();
     const pad = (n) => String(n).padStart(2, "0");
     const fmt = (d) =>
@@ -182,23 +192,45 @@ function resolveScheduleDate() {
         return fmt(now);
     }
     if (repeat === "mingguan") {
-        const targetDay = parseInt($("sched-weekday").value, 10);
+        const targetDay = parseInt($(`${prefix}-weekday`).value, 10);
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const diff = (targetDay - d.getDay() + 7) % 7;
         d.setDate(d.getDate() + diff);
         return fmt(d);
     }
     if (repeat === "bulanan") {
-        const dayNum = parseInt($("sched-monthday").value, 10) || 1;
+        const dayNum = parseInt($(`${prefix}-monthday`).value, 10) || 1;
         const y = now.getFullYear();
         const m = now.getMonth();
         const maxInMonth = new Date(y, m + 1, 0).getDate();
         const clamped = Math.min(dayNum, maxInMonth);
         return `${y}-${pad(m + 1)}-${pad(clamped)}`;
     }
-    return $("sched-date").value || fmt(now);
+    return $(`${prefix}-date`).value || fmt(now);
 }
 
+function formatRepeatWhen(repeat, dateStr) {
+    if (repeat === "harian") {
+        return "🔁 Setiap hari";
+    }
+    if (repeat === "mingguan") {
+        const dt = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+        const dayName = Number.isNaN(dt.getTime())
+            ? "-"
+            : WEEKDAY_NAMES[dt.getDay()];
+        return `🔁 Setiap ${dayName}`;
+    }
+    if (repeat === "bulanan") {
+        const dayNum = dateStr ? parseInt(dateStr.slice(8, 10), 10) : 1;
+        return `🔁 Setiap tanggal ${dayNum || 1}`;
+    }
+    if (repeat === "sekali" && dateStr) {
+        return `📅 ${esc(dateStr)}`;
+    }
+    return "";
+}
+
+// Schedule repeat storage helpers (native column with clean fallback)
 function parseScheduleMeta(it) {
     const valid = new Set(["sekali", "harian", "mingguan", "bulanan"]);
     const rawNote = String(it.note || "");
@@ -249,22 +281,132 @@ async function saveScheduleRecord(method, path, baseFields, repeat, cleanNote) {
     }
 }
 
+// Chore repeat storage helpers (native column with clean fallback)
+function parseChoreMeta(it) {
+    const valid = new Set(["sekali", "harian", "mingguan", "bulanan"]);
+    const rawTitle = String(it.title || "");
+    if (it.repeat && valid.has(String(it.repeat).toLowerCase())) {
+        return {
+            repeat: String(it.repeat).toLowerCase(),
+            dueDate: String(it.due_date || ""),
+            cleanTitle: rawTitle,
+        };
+    }
+    const m = rawTitle.match(
+        /^\[Tugas:(harian|mingguan|bulanan|sekali)(?::(\d{4}-\d{2}-\d{2}))?\]\s*(.*)$/is
+    );
+    if (m) {
+        return {
+            repeat: m[1].toLowerCase(),
+            dueDate: m[2] || "",
+            cleanTitle: m[3].trim(),
+        };
+    }
+    return { repeat: "", dueDate: "", cleanTitle: rawTitle };
+}
+
+function encodeTitleWithRepeat(repeat, dueDate, cleanTitle) {
+    if (!repeat) return cleanTitle;
+    const tag =
+        repeat === "harian"
+            ? `[Tugas:harian]`
+            : `[Tugas:${repeat}:${dueDate || ""}]`;
+    return `${tag} ${cleanTitle}`.trim();
+}
+
+async function saveChoreRecord(
+    method,
+    path,
+    baseFields,
+    repeat,
+    dueDate,
+    cleanTitle
+) {
+    try {
+        await sb(path, {
+            method,
+            body: JSON.stringify({
+                ...baseFields,
+                title: cleanTitle,
+                repeat,
+                due_date: dueDate,
+            }),
+        });
+    } catch (err) {
+        const msg = String(err?.message || "");
+        if (
+            msg.includes("repeat") ||
+            msg.includes("due_date") ||
+            msg.includes("PGRST204")
+        ) {
+            await sb(path, {
+                method,
+                body: JSON.stringify({
+                    ...baseFields,
+                    title: encodeTitleWithRepeat(repeat, dueDate, cleanTitle),
+                }),
+            });
+        } else {
+            throw err;
+        }
+    }
+}
+
+function switchTab(tab) {
+    const allowedTab = isParent() ? tab : "chores";
+    state.activeTab = allowedTab;
+    document
+        .querySelectorAll(".nav-btn")
+        .forEach((b) =>
+            b.classList.toggle("active", b.dataset.tab === allowedTab)
+        );
+    document
+        .querySelectorAll(".tab-panel")
+        .forEach((p) => p.classList.add("hidden"));
+    $(`tab-${allowedTab}`).classList.remove("hidden");
+}
+
+function applyRoleRestrictions() {
+    const parent = isParent();
+    $("bottom-nav").classList.toggle("hidden", !parent);
+    $("btn-clear-shop").classList.toggle("hidden", !parent);
+    $("form-settings").classList.toggle("hidden", !parent);
+    $("settings-divider").classList.toggle("hidden", !parent);
+
+    if (!parent) {
+        switchTab("chores");
+    } else {
+        switchTab(state.activeTab || "shopping");
+    }
+}
+
 function showApp() {
     $("login-screen").classList.add("hidden");
     $("app-screen").classList.remove("hidden");
     $("user-badge").textContent = `Masuk sebagai: ${state.name}`;
     const today = new Date().toISOString().slice(0, 10);
     const now = new Date();
-    initScheduleMonthdayOptions();
+
+    initMonthdayOptions("sched-monthday");
     $("sched-repeat").value = "sekali";
     $("sched-date").value = today;
     $("sched-weekday").value = String(now.getDay());
     $("sched-monthday").value = String(now.getDate());
-    updateScheduleWhenInputs();
+    updateWhenInputs("sched", "sekali");
+
+    initMonthdayOptions("chore-monthday");
+    $("chore-repeat").value = "harian";
+    $("chore-date").value = today;
+    $("chore-weekday").value = String(now.getDay());
+    $("chore-monthday").value = String(now.getDate());
+    updateWhenInputs("chore", "harian");
+
     $("fin-date").value = today;
     $("fin-date-start").value = today;
     $("fin-date-end").value = today;
     populateChoreAssigneeSelect(state.name);
+    state.activeTab = isParent() ? "shopping" : "chores";
+    applyRoleRestrictions();
     startSync();
     loadData();
 }
@@ -276,6 +418,7 @@ function logout() {
     }
     localStorage.removeItem("family_user");
     state.name = "";
+    state.activeTab = "shopping";
     resetAllEdits();
     $("login-name").value = "";
     $("app-screen").classList.add("hidden");
@@ -297,7 +440,7 @@ document.addEventListener("visibilitychange", () => {
 async function loadData() {
     const dot = $("sync-dot");
     try {
-        const [settings, shopping, schedules, rawChores, notes, finance] =
+        const [settings, shopping, schedules, chores, notes, finance] =
             await Promise.all([
                 sb("family_settings?id=eq.1&select=family_name"),
                 sb("shopping_items?select=*&order=created_at.desc"),
@@ -309,23 +452,13 @@ async function loadData() {
                 ).catch(() => null),
             ]);
 
-        let chores = rawChores || [];
-        if (typeof syncWeeklyChores === "function") {
-            const changed = await syncWeeklyChores(sb, chores);
-            if (changed) {
-                chores =
-                    (await sb("chore_items?select=*&order=created_at.desc")) ||
-                    [];
-            }
-        }
-
         state.data = {
             family_name:
                 (settings && settings[0] && settings[0].family_name) ||
                 "Keluarga Kita",
             shopping: shopping || [],
             schedules: schedules || [],
-            chores: chores,
+            chores: chores || [],
             notes: notes || [],
             finance: finance,
         };
@@ -347,11 +480,21 @@ function render() {
     $("family-title").textContent = state.data.family_name || "Keluarga Kita";
     $("set-family-name").value = state.data.family_name || "";
 
-    renderShopping();
-    renderFinance();
-    renderSchedules();
+    applyRoleRestrictions();
+    if (isParent()) {
+        renderShopping();
+        renderFinance();
+        renderSchedules();
+        renderNotes();
+    }
     renderChores();
-    renderNotes();
+}
+
+function renderDeleteBtn(fnName, id) {
+    if (!isParent()) return "";
+    return `<button class="del-btn" onclick="${fnName}('${esc(
+        id
+    )}')" title="Hapus">🗑️</button>`;
 }
 
 function renderShopping() {
@@ -381,9 +524,7 @@ function renderShopping() {
         <button class="edit-btn" onclick="editShop('${esc(
             it.id
         )}')" title="Ubah">✏️</button>
-        <button class="del-btn" onclick="deleteShop('${esc(
-            it.id
-        )}')" title="Hapus">🗑️</button>
+        ${renderDeleteBtn("deleteShop", it.id)}
       </div>
     </div>
   `
@@ -466,32 +607,12 @@ function renderFinance() {
         <button class="edit-btn" onclick="editFinance('${esc(
             it.id
         )}')" title="Ubah">✏️</button>
-        <button class="del-btn" onclick="deleteFinance('${esc(
-            it.id
-        )}')" title="Hapus">🗑️</button>
+        ${renderDeleteBtn("deleteFinance", it.id)}
       </div>
     </div>
   `
         )
         .join("");
-}
-
-function formatScheduleWhen(it, repeat) {
-    if (repeat === "harian") {
-        return "🔁 Setiap hari";
-    }
-    if (repeat === "mingguan") {
-        const dt = it.date ? new Date(`${it.date}T00:00:00`) : new Date();
-        const dayName = Number.isNaN(dt.getTime())
-            ? "-"
-            : WEEKDAY_NAMES[dt.getDay()];
-        return `🔁 Setiap ${dayName}`;
-    }
-    if (repeat === "bulanan") {
-        const dayNum = it.date ? parseInt(it.date.slice(8, 10), 10) : 1;
-        return `🔁 Setiap tanggal ${dayNum || 1}`;
-    }
-    return `📅 ${esc(it.date)}`;
 }
 
 function renderScheduleCard(it) {
@@ -503,7 +624,7 @@ function renderScheduleCard(it) {
         sekali: "",
     };
     const repeatLabel = repeatLabels[repeat];
-    const whenText = formatScheduleWhen(it, repeat);
+    const whenText = formatRepeatWhen(repeat, it.date);
     return `
     <div class="item-card">
       <div class="item-body">
@@ -521,9 +642,7 @@ function renderScheduleCard(it) {
         <button class="edit-btn" onclick="editSchedule('${esc(
             it.id
         )}')" title="Ubah">✏️</button>
-        <button class="del-btn" onclick="deleteSchedule('${esc(
-            it.id
-        )}')" title="Hapus">🗑️</button>
+        ${renderDeleteBtn("deleteSchedule", it.id)}
       </div>
     </div>
   `;
@@ -588,6 +707,16 @@ function renderSchedules() {
 
 function renderChoreCard(it) {
     const isDone = Boolean(it.done);
+    const { repeat, dueDate, cleanTitle } = parseChoreMeta(it);
+    const repeatLabels = {
+        harian: "Harian",
+        mingguan: "Mingguan",
+        bulanan: "Bulanan",
+        sekali: "Sekali",
+    };
+    const repeatLabel = repeatLabels[repeat] || "";
+    const whenText = formatRepeatWhen(repeat, dueDate);
+
     return `
     <div class="item-card ${isDone ? "done" : ""}">
       <button class="check-btn ${
@@ -596,18 +725,19 @@ function renderChoreCard(it) {
         isDone ? "✓" : ""
     }</button>
       <div class="item-body">
-        <div class="item-title">${esc(it.title)}</div>
+        <div class="item-title">
+          ${repeatLabel ? `<span class="badge">${esc(repeatLabel)}</span>` : ""}
+          ${esc(cleanTitle)}
+        </div>
         <div class="item-meta">Penanggung jawab: ${esc(
             it.assignee || "Semua"
-        )}</div>
+        )}${whenText ? ` • ${whenText}` : ""}</div>
       </div>
       <div class="item-actions">
         <button class="edit-btn" onclick="editChore('${esc(
             it.id
         )}')" title="Ubah">✏️</button>
-        <button class="del-btn" onclick="deleteChore('${esc(
-            it.id
-        )}')" title="Hapus">🗑️</button>
+        ${renderDeleteBtn("deleteChore", it.id)}
       </div>
     </div>
   `;
@@ -616,15 +746,6 @@ function renderChoreCard(it) {
 function renderChores() {
     const list = $("chore-list");
     const items = state.data.chores || [];
-
-    if (
-        typeof getWeekStartUnix === "function" &&
-        typeof getWeekRangeLabel === "function"
-    ) {
-        $("chore-week-badge").textContent = `Minggu: ${getWeekRangeLabel(
-            getWeekStartUnix()
-        )} (Reset otomatis tiap Senin)`;
-    }
 
     const filterOptions = [...state.members];
     if (
@@ -647,8 +768,24 @@ function renderChores() {
         ),
     ].join("");
 
-    const matchFilter = (it) =>
-        state.choreFilter === "all" || it.assignee === state.choreFilter;
+    document
+        .querySelectorAll("#chore-repeat-filters .chip")
+        .forEach((chip) =>
+            chip.classList.toggle(
+                "active",
+                chip.dataset.repeat === state.choreRepeatFilter
+            )
+        );
+
+    const matchFilter = (it) => {
+        const matchMember =
+            state.choreFilter === "all" || it.assignee === state.choreFilter;
+        const meta = parseChoreMeta(it);
+        const matchRepeat =
+            state.choreRepeatFilter === "all" ||
+            meta.repeat === state.choreRepeatFilter;
+        return matchMember && matchRepeat;
+    };
 
     const visibleItems = items.filter(matchFilter);
     const doneCount = visibleItems.filter((it) => Boolean(it.done)).length;
@@ -661,64 +798,42 @@ function renderChores() {
         return;
     }
 
-    const choreMap = new Map(items.map((it) => [it.id, it]));
-    const routineIds = new Set(
-        typeof WEEKLY_CHORES !== "undefined"
-            ? WEEKLY_CHORES.map((r) => r.id)
-            : []
-    );
+    if (!visibleItems.length) {
+        list.innerHTML = `<div class="empty-state">Belum ada tugas untuk filter ini.</div>`;
+        return;
+    }
 
-    const sectionsHtml = [];
+    const groups = [
+        { key: "harian", label: "Tugas Harian" },
+        { key: "mingguan", label: "Tugas Mingguan" },
+        { key: "bulanan", label: "Tugas Bulanan" },
+        { key: "sekali", label: "Tugas Tanggal Tertentu" },
+        { key: "", label: "Tugas Lainnya" },
+    ];
 
-    if (
-        typeof WEEKLY_CHORE_GROUPS !== "undefined" &&
-        typeof WEEKLY_CHORES !== "undefined"
-    ) {
-        for (const grp of WEEKLY_CHORE_GROUPS) {
-            const groupItems = WEEKLY_CHORES.filter((rt) => rt.group === grp.id)
-                .map((rt) => choreMap.get(rt.id))
-                .filter((it) => Boolean(it) && matchFilter(it));
-
-            if (!groupItems.length) continue;
-
-            const sortedGroup = [...groupItems].sort(
+    const sectionsHtml = groups
+        .map((grp) => {
+            const grpItems = visibleItems.filter(
+                (it) => parseChoreMeta(it).repeat === grp.key
+            );
+            if (!grpItems.length) return "";
+            const sorted = [...grpItems].sort(
                 (a, b) => Number(a.done) - Number(b.done)
             );
-            sectionsHtml.push(`
+            return `
       <section class="tugas-group">
         <div class="section-head">
           <h2>${esc(grp.label)}</h2>
         </div>
         <div class="list">
-          ${sortedGroup.map(renderChoreCard).join("")}
+          ${sorted.map(renderChoreCard).join("")}
         </div>
       </section>
-    `);
-        }
-    }
+    `;
+        })
+        .filter(Boolean);
 
-    const customItems = items.filter(
-        (it) => !routineIds.has(it.id) && matchFilter(it)
-    );
-    if (customItems.length > 0) {
-        const sortedCustom = [...customItems].sort(
-            (a, b) => Number(a.done) - Number(b.done)
-        );
-        sectionsHtml.push(`
-      <section class="tugas-group">
-        <div class="section-head">
-          <h2>Tugas Tambahan</h2>
-        </div>
-        <div class="list">
-          ${sortedCustom.map(renderChoreCard).join("")}
-        </div>
-      </section>
-    `);
-    }
-
-    list.innerHTML =
-        sectionsHtml.join("") ||
-        `<div class="empty-state">Belum ada tugas untuk filter ini.</div>`;
+    list.innerHTML = sectionsHtml.join("");
 }
 
 function renderNotes() {
@@ -748,9 +863,7 @@ function renderNotes() {
         <button class="edit-btn" onclick="editNote('${esc(
             it.id
         )}')" title="Ubah">✏️</button>
-        <button class="del-btn" onclick="deleteNote('${esc(
-            it.id
-        )}')" title="Hapus">🗑️</button>
+        ${renderDeleteBtn("deleteNote", it.id)}
       </div>
     </div>
   `
@@ -792,7 +905,7 @@ function cancelScheduleEdit() {
     $("sched-date").value = today;
     $("sched-weekday").value = String(now.getDay());
     $("sched-monthday").value = String(now.getDate());
-    updateScheduleWhenInputs();
+    updateWhenInputs("sched", "sekali");
     $("sched-time").value = "";
     $("sched-cat").value = "Acara";
     $("sched-note").value = "";
@@ -800,10 +913,17 @@ function cancelScheduleEdit() {
 
 function cancelChoreEdit() {
     state.editing.chore = null;
+    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
     $("form-chore").classList.remove("editing");
     $("btn-submit-chore").textContent = "+ Tambah Tugas";
     $("btn-cancel-chore").classList.add("hidden");
     $("chore-title").value = "";
+    $("chore-repeat").value = "harian";
+    $("chore-date").value = today;
+    $("chore-weekday").value = String(now.getDay());
+    $("chore-monthday").value = String(now.getDate());
+    updateWhenInputs("chore", "harian");
     populateChoreAssigneeSelect(state.name);
 }
 
@@ -846,6 +966,7 @@ window.editShop = (id) => {
     $("shop-name").focus();
 };
 window.deleteShop = async (id) => {
+    if (!isParent()) return;
     if (state.editing.shopping === id) cancelShopEdit();
     await sb(`shopping_items?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -869,6 +990,7 @@ window.editFinance = (id) => {
     $("fin-amount").focus();
 };
 window.deleteFinance = async (id) => {
+    if (!isParent()) return;
     if (state.editing.finance === id) cancelFinanceEdit();
     await sb(`finance_items?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -882,7 +1004,7 @@ window.editSchedule = (id) => {
     const { repeat, cleanNote } = parseScheduleMeta(it);
     const today = new Date().toISOString().slice(0, 10);
     const dt = it.date ? new Date(`${it.date}T00:00:00`) : new Date();
-    initScheduleMonthdayOptions();
+    initMonthdayOptions("sched-monthday");
 
     state.editing.schedule = id;
     $("sched-title").value = it.title || "";
@@ -892,7 +1014,7 @@ window.editSchedule = (id) => {
         $("sched-weekday").value = String(dt.getDay());
         $("sched-monthday").value = String(dt.getDate());
     }
-    updateScheduleWhenInputs();
+    updateWhenInputs("sched", "sekali");
     $("sched-time").value = it.time || "";
     $("sched-cat").value = it.category || "Acara";
     $("sched-note").value = cleanNote;
@@ -903,6 +1025,7 @@ window.editSchedule = (id) => {
     $("sched-title").focus();
 };
 window.deleteSchedule = async (id) => {
+    if (!isParent()) return;
     if (state.editing.schedule === id) cancelScheduleEdit();
     await sb(`schedule_items?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -920,9 +1043,21 @@ window.toggleChore = async (id, currentDone) => {
 window.editChore = (id) => {
     const it = (state.data?.chores || []).find((x) => x.id === id);
     if (!it) return;
+    const { repeat, dueDate, cleanTitle } = parseChoreMeta(it);
+    const today = new Date().toISOString().slice(0, 10);
+    const dt = dueDate ? new Date(`${dueDate}T00:00:00`) : new Date();
+    initMonthdayOptions("chore-monthday");
+
     state.editing.chore = id;
-    $("chore-title").value = it.title || "";
+    $("chore-title").value = cleanTitle;
     populateChoreAssigneeSelect(it.assignee || state.name);
+    $("chore-repeat").value = repeat || "harian";
+    $("chore-date").value = dueDate || today;
+    if (!Number.isNaN(dt.getTime())) {
+        $("chore-weekday").value = String(dt.getDay());
+        $("chore-monthday").value = String(dt.getDate());
+    }
+    updateWhenInputs("chore", "harian");
     $("form-chore").classList.add("editing");
     $("btn-submit-chore").textContent = "Simpan Perubahan";
     $("btn-cancel-chore").classList.remove("hidden");
@@ -930,6 +1065,7 @@ window.editChore = (id) => {
     $("chore-title").focus();
 };
 window.deleteChore = async (id) => {
+    if (!isParent()) return;
     if (state.editing.chore === id) cancelChoreEdit();
     await sb(`chore_items?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -951,6 +1087,7 @@ window.editNote = (id) => {
     $("note-title").focus();
 };
 window.deleteNote = async (id) => {
+    if (!isParent()) return;
     if (state.editing.note === id) cancelNoteEdit();
     await sb(`info_notes?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -967,7 +1104,7 @@ $("login-form").addEventListener("submit", async (e) => {
     errEl.classList.add("hidden");
 
     if (!rawName) {
-        errEl.textContent = "Nama anggota wajib diisi";
+        errEl.textContent = "Nama panggilan wajib diisi";
         errEl.classList.remove("hidden");
         return;
     }
@@ -977,9 +1114,7 @@ $("login-form").addEventListener("submit", async (e) => {
         const members = await fetchAllowedMembers();
         const matched = matchMemberName(rawName, members);
         if (!matched) {
-            errEl.textContent = `Nama "${rawName}" tidak terdaftar. Hanya ${members.join(
-                ", "
-            )} yang dapat masuk.`;
+            errEl.textContent = "Nama tidak terdaftar.";
             errEl.classList.remove("hidden");
             return;
         }
@@ -1028,6 +1163,7 @@ $("form-shopping").addEventListener("submit", async (e) => {
 $("btn-cancel-shop").addEventListener("click", cancelShopEdit);
 
 $("btn-clear-shop").addEventListener("click", async () => {
+    if (!isParent()) return;
     await sb("shopping_items?done=eq.true", { method: "DELETE" });
     loadData();
 });
@@ -1085,7 +1221,9 @@ $("btn-cancel-fin").addEventListener("click", cancelFinanceEdit);
 $("fin-date-start").addEventListener("change", renderFinance);
 $("fin-date-end").addEventListener("change", renderFinance);
 
-$("sched-repeat").addEventListener("change", updateScheduleWhenInputs);
+$("sched-repeat").addEventListener("change", () =>
+    updateWhenInputs("sched", "sekali")
+);
 
 $("schedule-filters").addEventListener("click", (e) => {
     const btn = e.target.closest(".chip");
@@ -1098,7 +1236,7 @@ $("form-schedule").addEventListener("submit", async (e) => {
     e.preventDefault();
     const title = $("sched-title").value.trim();
     const repeat = $("sched-repeat").value || "sekali";
-    const date = resolveScheduleDate();
+    const date = resolveRepeatDate("sched", "sekali");
     const time = $("sched-time").value;
     const category = $("sched-cat").value;
     const cleanNote = $("sched-note").value.trim();
@@ -1138,32 +1276,42 @@ $("form-schedule").addEventListener("submit", async (e) => {
 });
 $("btn-cancel-sched").addEventListener("click", cancelScheduleEdit);
 
+$("chore-repeat").addEventListener("change", () =>
+    updateWhenInputs("chore", "harian")
+);
+
 $("form-chore").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const title = $("chore-title").value.trim();
+    const cleanTitle = $("chore-title").value.trim();
     const assignee = $("chore-assignee").value || state.name;
-    if (!title) return;
+    const repeat = $("chore-repeat").value || "harian";
+    const dueDate = resolveRepeatDate("chore", "harian");
+    if (!cleanTitle) return;
 
     if (state.editing.chore) {
-        await sb(
+        await saveChoreRecord(
+            "PATCH",
             `chore_items?id=eq.${encodeURIComponent(state.editing.chore)}`,
-            {
-                method: "PATCH",
-                body: JSON.stringify({ title, assignee }),
-            }
+            { assignee },
+            repeat,
+            dueDate,
+            cleanTitle
         );
         cancelChoreEdit();
     } else {
-        await sb("chore_items", {
-            method: "POST",
-            body: JSON.stringify({
+        await saveChoreRecord(
+            "POST",
+            "chore_items",
+            {
                 id: makeID(),
-                title,
                 assignee,
                 done: false,
                 created_at: Math.floor(Date.now() / 1000),
-            }),
-        });
+            },
+            repeat,
+            dueDate,
+            cleanTitle
+        );
         $("chore-title").value = "";
         populateChoreAssigneeSelect(state.name);
     }
@@ -1178,12 +1326,11 @@ $("chore-filters").addEventListener("click", (e) => {
     renderChores();
 });
 
-$("btn-reset-week").addEventListener("click", async () => {
-    if (!confirm("Reset semua ceklis tugas untuk minggu ini?")) return;
-    if (typeof syncWeeklyChores === "function") {
-        await syncWeeklyChores(sb, state.data?.chores || [], true);
-        loadData();
-    }
+$("chore-repeat-filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".chip");
+    if (!btn) return;
+    state.choreRepeatFilter = btn.dataset.repeat || "all";
+    renderChores();
 });
 
 $("form-note").addEventListener("submit", async (e) => {
@@ -1227,16 +1374,7 @@ $("btn-cancel-note").addEventListener("click", cancelNoteEdit);
 // Tab navigation
 document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-        const tab = btn.dataset.tab;
-        state.activeTab = tab;
-        document
-            .querySelectorAll(".nav-btn")
-            .forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        document
-            .querySelectorAll(".tab-panel")
-            .forEach((p) => p.classList.add("hidden"));
-        $(`tab-${tab}`).classList.remove("hidden");
+        switchTab(btn.dataset.tab);
     });
 });
 
@@ -1251,6 +1389,7 @@ $("btn-logout").addEventListener("click", logout);
 
 $("form-settings").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!isParent()) return;
     const familyName = $("set-family-name").value.trim();
     await sb("family_settings?id=eq.1", {
         method: "PATCH",

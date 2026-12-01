@@ -21,18 +21,11 @@
     <div class="login-card">
       <div class="login-icon">🏠</div>
       <h1>Keluarga Kita</h1>
-      <p class="muted">Masukkan nama anggota keluarga untuk masuk</p>
+      <p class="muted">Masukkan nama untuk masuk</p>
       <form id="login-form">
         <label class="field">
           <span>Nama Panggilan</span>
-          <input type="text" id="login-name" list="login-member-list" placeholder="Mamah, Papah, Fatia, atau Fauzia"
-            required />
-          <datalist id="login-member-list">
-            <option value="Mamah"></option>
-            <option value="Papah"></option>
-            <option value="Fatia"></option>
-            <option value="Fauzia"></option>
-          </datalist>
+          <input type="text" id="login-name" placeholder="Nama panggilan" autocomplete="off" required />
         </label>
         <div id="login-error" class="error-msg hidden"></div>
         <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">Masuk</button>
@@ -206,9 +199,28 @@
       <!-- TAB TUGAS RUMAH -->
       <section id="tab-chores" class="tab-panel hidden">
         <form id="form-chore" class="card add-form">
+          <input type="text" id="chore-title" placeholder="Tugas rumah (cth: Cuci piring)" required />
           <div class="form-row">
-            <input type="text" id="chore-title" placeholder="Tugas rumah (cth: Cuci piring)" required />
-            <select id="chore-assignee" class="qty-input" required></select>
+            <select id="chore-assignee" required></select>
+            <select id="chore-repeat" class="qty-input">
+              <option value="harian">Harian (Setiap hari)</option>
+              <option value="mingguan">Mingguan (Setiap minggu)</option>
+              <option value="bulanan">Bulanan (Setiap bulan)</option>
+              <option value="sekali">Sekali (Tanggal tertentu)</option>
+            </select>
+          </div>
+          <div id="chore-when-row" class="form-row hidden">
+            <input type="date" id="chore-date" class="hidden" />
+            <select id="chore-weekday" class="hidden">
+              <option value="1">Setiap Senin</option>
+              <option value="2">Setiap Selasa</option>
+              <option value="3">Setiap Rabu</option>
+              <option value="4">Setiap Kamis</option>
+              <option value="5">Setiap Jumat</option>
+              <option value="6">Setiap Sabtu</option>
+              <option value="0">Setiap Minggu</option>
+            </select>
+            <select id="chore-monthday" class="hidden"></select>
           </div>
           <div class="form-actions">
             <button type="submit" id="btn-submit-chore" class="btn btn-primary btn-block">+ Tambah Tugas</button>
@@ -217,18 +229,21 @@
         </form>
 
         <div class="section-head">
-          <div>
-            <h2>Tugas Rumah</h2>
-            <small id="chore-week-badge" class="muted">Reset mingguan otomatis</small>
-          </div>
+          <h2>Tugas Rumah</h2>
         </div>
 
         <div class="card tugas-toolbar">
           <div class="tugas-stats">
             <span id="chore-progress" class="badge">0 / 0 selesai</span>
-            <button id="btn-reset-week" class="btn-link" type="button">↻ Reset Tugas</button>
           </div>
           <div class="filter-chips" id="chore-filters"></div>
+          <div class="filter-chips" id="chore-repeat-filters">
+            <button type="button" class="chip active" data-repeat="all">Semua Jadwal</button>
+            <button type="button" class="chip" data-repeat="harian">Harian</button>
+            <button type="button" class="chip" data-repeat="mingguan">Mingguan</button>
+            <button type="button" class="chip" data-repeat="bulanan">Bulanan</button>
+            <button type="button" class="chip" data-repeat="sekali">Sekali</button>
+          </div>
         </div>
 
         <div id="chore-list" class="tugas-board"></div>
@@ -261,7 +276,7 @@
     </main>
 
     <!-- Navigasi Bawah (5 Tab Ramah Keluarga) -->
-    <nav class="bottom-nav">
+    <nav id="bottom-nav" class="bottom-nav">
       <button class="nav-btn active" data-tab="shopping">
         <span class="nav-icon">🛒</span>
         <span>Belanja</span>
@@ -299,7 +314,7 @@
         </label>
         <button type="submit" class="btn btn-primary btn-block">Simpan Pengaturan</button>
       </form>
-      <hr />
+      <hr id="settings-divider" />
       <p class="muted small-text">
         <strong>Tips Pasang di HP:</strong><br />
         • iPhone (Safari): Tekan tombol Bagikan (Share) → <em>Add to Home Screen</em><br />
@@ -309,7 +324,6 @@
     </div>
   </div>
 
-  <script src="./routine-chores.js"></script>
   <script src="./app.js"></script>
 </body>
 
