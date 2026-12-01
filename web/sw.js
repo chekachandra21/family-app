@@ -1,4 +1,4 @@
-const CACHE_NAME = "keluarga-v13";
+const CACHE_NAME = "keluarga-v14";
 const SHELL_FILES = [
     "./",
     "./index.html",

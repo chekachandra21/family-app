@@ -372,6 +372,11 @@ function applyRoleRestrictions() {
     $("btn-clear-shop").classList.toggle("hidden", !parent);
     $("form-settings").classList.toggle("hidden", !parent);
     $("settings-divider").classList.toggle("hidden", !parent);
+    $("form-chore").classList.toggle("hidden", !parent);
+    $("chore-filters").classList.toggle("hidden", !parent);
+    $("chore-heading").textContent = parent
+        ? "Tugas Rumah"
+        : `Tugas ${state.name}`;
 
     if (!parent) {
         switchTab("chores");
@@ -716,6 +721,7 @@ function renderChoreCard(it) {
     };
     const repeatLabel = repeatLabels[repeat] || "";
     const whenText = formatRepeatWhen(repeat, dueDate);
+    const parent = isParent();
 
     return `
     <div class="item-card ${isDone ? "done" : ""}">
@@ -733,12 +739,16 @@ function renderChoreCard(it) {
             it.assignee || "Semua"
         )}${whenText ? ` • ${whenText}` : ""}</div>
       </div>
-      <div class="item-actions">
+      ${
+          parent
+              ? `<div class="item-actions">
         <button class="edit-btn" onclick="editChore('${esc(
             it.id
         )}')" title="Ubah">✏️</button>
         ${renderDeleteBtn("deleteChore", it.id)}
-      </div>
+      </div>`
+              : ""
+      }
     </div>
   `;
 }
@@ -746,27 +756,30 @@ function renderChoreCard(it) {
 function renderChores() {
     const list = $("chore-list");
     const items = state.data.chores || [];
+    const parent = isParent();
 
-    const filterOptions = [...state.members];
-    if (
-        state.choreFilter !== "all" &&
-        !filterOptions.includes(state.choreFilter)
-    ) {
-        state.choreFilter = "all";
+    if (parent) {
+        const filterOptions = [...state.members];
+        if (
+            state.choreFilter !== "all" &&
+            !filterOptions.includes(state.choreFilter)
+        ) {
+            state.choreFilter = "all";
+        }
+
+        const filtersEl = $("chore-filters");
+        filtersEl.innerHTML = [
+            `<button type="button" class="chip ${
+                state.choreFilter === "all" ? "active" : ""
+            }" data-filter="all">Semua</button>`,
+            ...filterOptions.map(
+                (name) =>
+                    `<button type="button" class="chip ${
+                        state.choreFilter === name ? "active" : ""
+                    }" data-filter="${esc(name)}">${esc(name)}</button>`
+            ),
+        ].join("");
     }
-
-    const filtersEl = $("chore-filters");
-    filtersEl.innerHTML = [
-        `<button type="button" class="chip ${
-            state.choreFilter === "all" ? "active" : ""
-        }" data-filter="all">Semua</button>`,
-        ...filterOptions.map(
-            (name) =>
-                `<button type="button" class="chip ${
-                    state.choreFilter === name ? "active" : ""
-                }" data-filter="${esc(name)}">${esc(name)}</button>`
-        ),
-    ].join("");
 
     document
         .querySelectorAll("#chore-repeat-filters .chip")
@@ -778,8 +791,14 @@ function renderChores() {
         );
 
     const matchFilter = (it) => {
-        const matchMember =
-            state.choreFilter === "all" || it.assignee === state.choreFilter;
+        const assigneeLower = String(it.assignee || "")
+            .trim()
+            .toLowerCase();
+        const myLower = state.name.toLowerCase();
+        const matchMember = parent
+            ? state.choreFilter === "all" ||
+              assigneeLower === state.choreFilter.toLowerCase()
+            : assigneeLower === myLower;
         const meta = parseChoreMeta(it);
         const matchRepeat =
             state.choreRepeatFilter === "all" ||
@@ -799,7 +818,11 @@ function renderChores() {
     }
 
     if (!visibleItems.length) {
-        list.innerHTML = `<div class="empty-state">Belum ada tugas untuk filter ini.</div>`;
+        list.innerHTML = `<div class="empty-state">${
+            parent
+                ? "Belum ada tugas untuk filter ini."
+                : `Belum ada tugas untuk ${esc(state.name)}.`
+        }</div>`;
         return;
     }
 
@@ -1041,6 +1064,7 @@ window.toggleChore = async (id, currentDone) => {
     loadData();
 };
 window.editChore = (id) => {
+    if (!isParent()) return;
     const it = (state.data?.chores || []).find((x) => x.id === id);
     if (!it) return;
     const { repeat, dueDate, cleanTitle } = parseChoreMeta(it);
@@ -1282,6 +1306,7 @@ $("chore-repeat").addEventListener("change", () =>
 
 $("form-chore").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!isParent()) return;
     const cleanTitle = $("chore-title").value.trim();
     const assignee = $("chore-assignee").value || state.name;
     const repeat = $("chore-repeat").value || "harian";
