@@ -122,6 +122,25 @@ textarea:focus {
   color: var(--danger);
 }
 
+.btn-secondary {
+  background: #e5e7eb;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.form-actions .btn-primary {
+  flex: 1;
+}
+
+.card.editing {
+  border: 2px solid var(--primary);
+}
+
 .btn-link {
   background: none;
   border: none;
@@ -219,7 +238,7 @@ textarea:focus {
   gap: 8px;
 }
 
-.form-row > * {
+.form-row>* {
   min-width: 0;
 }
 
@@ -316,13 +335,25 @@ textarea:focus {
   color: var(--danger);
 }
 
+.item-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.edit-btn,
 .del-btn {
   background: none;
   border: none;
   color: #9ca3af;
-  font-size: 18px;
-  padding: 6px 8px;
+  font-size: 17px;
+  padding: 6px;
   cursor: pointer;
+}
+
+.edit-btn:hover {
+  color: var(--primary);
 }
 
 .del-btn:hover {
@@ -496,6 +527,7 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-bottom: 6px;
 }
 
 .tugas-stats {

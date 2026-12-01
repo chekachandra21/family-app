@@ -21,14 +21,21 @@
     <div class="login-card">
       <div class="login-icon">🏠</div>
       <h1>Keluarga Kita</h1>
-      <p class="muted">Masukkan nama panggilan untuk masuk</p>
+      <p class="muted">Masukkan nama anggota keluarga untuk masuk</p>
       <form id="login-form">
         <label class="field">
           <span>Nama Panggilan</span>
-          <input type="text" id="login-name" placeholder="Contoh: Ayah, Ibu, Budi" required />
+          <input type="text" id="login-name" list="login-member-list" placeholder="Mamah, Papah, Fatia, atau Fauzia"
+            required />
+          <datalist id="login-member-list">
+            <option value="Mamah"></option>
+            <option value="Papah"></option>
+            <option value="Fatia"></option>
+            <option value="Fauzia"></option>
+          </datalist>
         </label>
         <div id="login-error" class="error-msg hidden"></div>
-        <button type="submit" class="btn btn-primary btn-block">Masuk</button>
+        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">Masuk</button>
       </form>
     </div>
   </div>
@@ -54,7 +61,10 @@
             <input type="text" id="shop-name" placeholder="Tambah barang belanja..." required />
             <input type="text" id="shop-qty" placeholder="Jumlah (opsional)" class="qty-input" />
           </div>
-          <button type="submit" class="btn btn-primary btn-block">+ Tambah Belanjaan</button>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-shop" class="btn btn-primary btn-block">+ Tambah Belanjaan</button>
+            <button type="button" id="btn-cancel-shop" class="btn btn-secondary hidden">Batal</button>
+          </div>
         </form>
 
         <div class="section-head">
@@ -101,7 +111,10 @@
             </select>
             <input type="date" id="fin-date" required />
           </div>
-          <button type="submit" class="btn btn-primary btn-block">+ Catat Keuangan</button>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-fin" class="btn btn-primary btn-block">+ Catat Keuangan</button>
+            <button type="button" id="btn-cancel-fin" class="btn btn-secondary hidden">Batal</button>
+          </div>
         </form>
 
         <div class="section-head">
@@ -139,8 +152,26 @@
         <form id="form-schedule" class="card add-form">
           <input type="text" id="sched-title" placeholder="Judul jadwal / tagihan..." required />
           <div class="form-row">
+            <select id="sched-repeat">
+              <option value="sekali">Sekali (Tanggal tertentu)</option>
+              <option value="harian">Harian (Setiap hari)</option>
+              <option value="mingguan">Mingguan (Setiap minggu)</option>
+              <option value="bulanan">Bulanan (Setiap bulan)</option>
+            </select>
+            <input type="time" id="sched-time" class="qty-input" />
+          </div>
+          <div id="sched-when-row" class="form-row">
             <input type="date" id="sched-date" required />
-            <input type="time" id="sched-time" />
+            <select id="sched-weekday" class="hidden">
+              <option value="1">Setiap Senin</option>
+              <option value="2">Setiap Selasa</option>
+              <option value="3">Setiap Rabu</option>
+              <option value="4">Setiap Kamis</option>
+              <option value="5">Setiap Jumat</option>
+              <option value="6">Setiap Sabtu</option>
+              <option value="0">Setiap Minggu</option>
+            </select>
+            <select id="sched-monthday" class="hidden"></select>
           </div>
           <div class="form-row">
             <select id="sched-cat">
@@ -151,13 +182,25 @@
             </select>
             <input type="text" id="sched-note" placeholder="Catatan singkat..." />
           </div>
-          <button type="submit" class="btn btn-primary btn-block">+ Simpan Jadwal</button>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-sched" class="btn btn-primary btn-block">+ Simpan Jadwal</button>
+            <button type="button" id="btn-cancel-sched" class="btn btn-secondary hidden">Batal</button>
+          </div>
         </form>
 
         <div class="section-head">
-          <h2>Jadwal Mendatang</h2>
+          <h2>Jadwal Keluarga</h2>
         </div>
-        <div id="schedule-list" class="list"></div>
+        <div class="card tugas-toolbar">
+          <div class="filter-chips" id="schedule-filters">
+            <button type="button" class="chip active" data-filter="all">Semua</button>
+            <button type="button" class="chip" data-filter="harian">Harian</button>
+            <button type="button" class="chip" data-filter="mingguan">Mingguan</button>
+            <button type="button" class="chip" data-filter="bulanan">Bulanan</button>
+            <button type="button" class="chip" data-filter="sekali">Sekali</button>
+          </div>
+        </div>
+        <div id="schedule-list" class="tugas-board"></div>
       </section>
 
       <!-- TAB TUGAS RUMAH -->
@@ -165,21 +208,30 @@
         <form id="form-chore" class="card add-form">
           <div class="form-row">
             <input type="text" id="chore-title" placeholder="Tugas rumah (cth: Cuci piring)" required />
-            <input type="text" id="chore-assignee" list="chore-assignee-list" placeholder="Penanggung jawab"
-              class="qty-input" />
+            <select id="chore-assignee" class="qty-input" required></select>
           </div>
-          <datalist id="chore-assignee-list">
-            <option value="Anak 6 Tahun (Kapten)"></option>
-            <option value="Anak 4 Tahun"></option>
-          </datalist>
-          <button type="submit" class="btn btn-primary btn-block">+ Tambah Tugas</button>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-chore" class="btn btn-primary btn-block">+ Tambah Tugas</button>
+            <button type="button" id="btn-cancel-chore" class="btn btn-secondary hidden">Batal</button>
+          </div>
         </form>
 
         <div class="section-head">
-          <h2>Tugas Rumah</h2>
-          <a href="./tugas.html" class="btn-link">📋 Papan Tugas</a>
+          <div>
+            <h2>Tugas Rumah</h2>
+            <small id="chore-week-badge" class="muted">Reset mingguan otomatis</small>
+          </div>
         </div>
-        <div id="chore-list" class="list"></div>
+
+        <div class="card tugas-toolbar">
+          <div class="tugas-stats">
+            <span id="chore-progress" class="badge">0 / 0 selesai</span>
+            <button id="btn-reset-week" class="btn-link" type="button">↻ Reset Tugas</button>
+          </div>
+          <div class="filter-chips" id="chore-filters"></div>
+        </div>
+
+        <div id="chore-list" class="tugas-board"></div>
       </section>
 
       <!-- TAB INFO PENTING -->
@@ -195,7 +247,10 @@
             </select>
           </div>
           <textarea id="note-content" rows="3" placeholder="Tulis detail info penting di sini..." required></textarea>
-          <button type="submit" class="btn btn-primary btn-block">+ Simpan Info</button>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-note" class="btn btn-primary btn-block">+ Simpan Info</button>
+            <button type="button" id="btn-cancel-note" class="btn btn-secondary hidden">Batal</button>
+          </div>
         </form>
 
         <div class="section-head">

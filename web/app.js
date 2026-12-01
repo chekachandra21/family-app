@@ -1,9 +1,20 @@
 const SUPABASE_URL = "https://kmehywttinojjpjppvnz.supabase.co";
 const SUPABASE_KEY = "sb_publishable_dQrnya6ld1cAKyHLzvV9Pw_v1yLbWf6";
+const DEFAULT_MEMBERS = ["Mamah", "Papah", "Fatia", "Fauzia"];
 
 const state = {
     name: localStorage.getItem("family_user") || "",
+    members: [...DEFAULT_MEMBERS],
     activeTab: "shopping",
+    choreFilter: "all",
+    scheduleFilter: "all",
+    editing: {
+        shopping: null,
+        finance: null,
+        schedule: null,
+        chore: null,
+        note: null,
+    },
     data: null,
     pollTimer: null,
 };
@@ -44,15 +55,216 @@ async function sb(path, options = {}) {
     return text ? JSON.parse(text) : null;
 }
 
+async function fetchAllowedMembers() {
+    try {
+        const rows = await sb("family_members?select=id,name&order=id.asc");
+        if (Array.isArray(rows) && rows.length > 0) {
+            const names = rows
+                .map((r) => String(r.name || "").trim())
+                .filter(Boolean);
+            if (names.length > 0) {
+                state.members = names;
+                localStorage.setItem(
+                    "family_members_cache",
+                    JSON.stringify(names)
+                );
+                syncMemberDatalist();
+                return names;
+            }
+        }
+    } catch {
+        const cached = localStorage.getItem("family_members_cache");
+        if (cached) {
+            try {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    state.members = parsed;
+                    syncMemberDatalist();
+                    return parsed;
+                }
+            } catch {}
+        }
+    }
+    state.members = [...DEFAULT_MEMBERS];
+    syncMemberDatalist();
+    return state.members;
+}
+
+function syncMemberDatalist() {
+    const dl = $("login-member-list");
+    if (dl) {
+        dl.innerHTML = state.members
+            .map((m) => `<option value="${esc(m)}"></option>`)
+            .join("");
+    }
+}
+
+function matchMemberName(inputName, members = state.members) {
+    const q = String(inputName || "")
+        .trim()
+        .toLowerCase();
+    if (!q) return null;
+    return members.find((m) => m.toLowerCase() === q) || null;
+}
+
+function populateChoreAssigneeSelect(selectedValue = state.name) {
+    const sel = $("chore-assignee");
+    if (!sel) return;
+    const options = [...state.members];
+    if (selectedValue && !options.includes(selectedValue)) {
+        options.push(selectedValue);
+    }
+    sel.innerHTML = options
+        .map((opt) => `<option value="${esc(opt)}">${esc(opt)}</option>`)
+        .join("");
+    if (selectedValue && options.includes(selectedValue)) {
+        sel.value = selectedValue;
+    } else if (state.name && options.includes(state.name)) {
+        sel.value = state.name;
+    }
+}
+
+const WEEKDAY_NAMES = [
+    "Minggu",
+    "Senin",
+    "Selasa",
+    "Rabu",
+    "Kamis",
+    "Jumat",
+    "Sabtu",
+];
+
+function initScheduleMonthdayOptions() {
+    const sel = $("sched-monthday");
+    if (!sel || sel.options.length > 0) return;
+    sel.innerHTML = Array.from({ length: 31 }, (_, i) => {
+        const d = i + 1;
+        return `<option value="${d}">Setiap tanggal ${d}</option>`;
+    }).join("");
+}
+
+function updateScheduleWhenInputs() {
+    const repeat = $("sched-repeat")?.value || "sekali";
+    const row = $("sched-when-row");
+    const dateEl = $("sched-date");
+    const weekEl = $("sched-weekday");
+    const monthEl = $("sched-monthday");
+    if (!row || !dateEl || !weekEl || !monthEl) return;
+
+    dateEl.classList.add("hidden");
+    weekEl.classList.add("hidden");
+    monthEl.classList.add("hidden");
+    dateEl.required = false;
+
+    if (repeat === "harian") {
+        row.classList.add("hidden");
+    } else if (repeat === "mingguan") {
+        row.classList.remove("hidden");
+        weekEl.classList.remove("hidden");
+    } else if (repeat === "bulanan") {
+        row.classList.remove("hidden");
+        monthEl.classList.remove("hidden");
+    } else {
+        row.classList.remove("hidden");
+        dateEl.classList.remove("hidden");
+        dateEl.required = true;
+    }
+}
+
+function resolveScheduleDate() {
+    const repeat = $("sched-repeat").value || "sekali";
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const fmt = (d) =>
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    if (repeat === "harian") {
+        return fmt(now);
+    }
+    if (repeat === "mingguan") {
+        const targetDay = parseInt($("sched-weekday").value, 10);
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diff = (targetDay - d.getDay() + 7) % 7;
+        d.setDate(d.getDate() + diff);
+        return fmt(d);
+    }
+    if (repeat === "bulanan") {
+        const dayNum = parseInt($("sched-monthday").value, 10) || 1;
+        const y = now.getFullYear();
+        const m = now.getMonth();
+        const maxInMonth = new Date(y, m + 1, 0).getDate();
+        const clamped = Math.min(dayNum, maxInMonth);
+        return `${y}-${pad(m + 1)}-${pad(clamped)}`;
+    }
+    return $("sched-date").value || fmt(now);
+}
+
+function parseScheduleMeta(it) {
+    const valid = new Set(["sekali", "harian", "mingguan", "bulanan"]);
+    const rawNote = String(it.note || "");
+    if (it.repeat && valid.has(String(it.repeat).toLowerCase())) {
+        return {
+            repeat: String(it.repeat).toLowerCase(),
+            cleanNote: rawNote,
+        };
+    }
+    const m = rawNote.match(/^\[Jadwal:(harian|mingguan|bulanan)\]\s*(.*)$/is);
+    if (m) {
+        return {
+            repeat: m[1].toLowerCase(),
+            cleanNote: m[2].trim(),
+        };
+    }
+    return { repeat: "sekali", cleanNote: rawNote };
+}
+
+function encodeNoteWithRepeat(repeat, cleanNote) {
+    if (!repeat || repeat === "sekali") return cleanNote;
+    return cleanNote ? `[Jadwal:${repeat}] ${cleanNote}` : `[Jadwal:${repeat}]`;
+}
+
+async function saveScheduleRecord(method, path, baseFields, repeat, cleanNote) {
+    try {
+        await sb(path, {
+            method,
+            body: JSON.stringify({
+                ...baseFields,
+                repeat,
+                note: cleanNote,
+            }),
+        });
+    } catch (err) {
+        const msg = String(err?.message || "");
+        if (msg.includes("repeat") || msg.includes("PGRST204")) {
+            await sb(path, {
+                method,
+                body: JSON.stringify({
+                    ...baseFields,
+                    note: encodeNoteWithRepeat(repeat, cleanNote),
+                }),
+            });
+        } else {
+            throw err;
+        }
+    }
+}
+
 function showApp() {
     $("login-screen").classList.add("hidden");
     $("app-screen").classList.remove("hidden");
     $("user-badge").textContent = `Masuk sebagai: ${state.name}`;
     const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    initScheduleMonthdayOptions();
+    $("sched-repeat").value = "sekali";
     $("sched-date").value = today;
+    $("sched-weekday").value = String(now.getDay());
+    $("sched-monthday").value = String(now.getDate());
+    updateScheduleWhenInputs();
     $("fin-date").value = today;
     $("fin-date-start").value = today;
     $("fin-date-end").value = today;
+    populateChoreAssigneeSelect(state.name);
     startSync();
     loadData();
 }
@@ -64,6 +276,7 @@ function logout() {
     }
     localStorage.removeItem("family_user");
     state.name = "";
+    resetAllEdits();
     $("login-name").value = "";
     $("app-screen").classList.add("hidden");
     $("settings-modal").classList.add("hidden");
@@ -155,7 +368,7 @@ function renderShopping() {
     <div class="item-card ${it.done ? "done" : ""}">
       <button class="check-btn ${
           it.done ? "checked" : ""
-      }" onclick="toggleShop('${it.id}', ${Boolean(it.done)})">${
+      }" onclick="toggleShop('${esc(it.id)}', ${Boolean(it.done)})">${
                 it.done ? "✓" : ""
             }</button>
       <div class="item-body">
@@ -164,9 +377,14 @@ function renderShopping() {
             }</div>
         <div class="item-meta">Oleh: ${esc(it.added_by || "-")}</div>
       </div>
-      <button class="del-btn" onclick="deleteShop('${
-          it.id
-      }')" title="Hapus">🗑️</button>
+      <div class="item-actions">
+        <button class="edit-btn" onclick="editShop('${esc(
+            it.id
+        )}')" title="Ubah">✏️</button>
+        <button class="del-btn" onclick="deleteShop('${esc(
+            it.id
+        )}')" title="Hapus">🗑️</button>
+      </div>
     </div>
   `
         )
@@ -244,90 +462,263 @@ function renderFinance() {
                 it.tx_date
             )} • Oleh: ${esc(it.added_by || "-")}</div>
       </div>
-      <button class="del-btn" onclick="deleteFinance('${
-          it.id
-      }')" title="Hapus">🗑️</button>
+      <div class="item-actions">
+        <button class="edit-btn" onclick="editFinance('${esc(
+            it.id
+        )}')" title="Ubah">✏️</button>
+        <button class="del-btn" onclick="deleteFinance('${esc(
+            it.id
+        )}')" title="Hapus">🗑️</button>
+      </div>
     </div>
   `
         )
         .join("");
+}
+
+function formatScheduleWhen(it, repeat) {
+    if (repeat === "harian") {
+        return "🔁 Setiap hari";
+    }
+    if (repeat === "mingguan") {
+        const dt = it.date ? new Date(`${it.date}T00:00:00`) : new Date();
+        const dayName = Number.isNaN(dt.getTime())
+            ? "-"
+            : WEEKDAY_NAMES[dt.getDay()];
+        return `🔁 Setiap ${dayName}`;
+    }
+    if (repeat === "bulanan") {
+        const dayNum = it.date ? parseInt(it.date.slice(8, 10), 10) : 1;
+        return `🔁 Setiap tanggal ${dayNum || 1}`;
+    }
+    return `📅 ${esc(it.date)}`;
+}
+
+function renderScheduleCard(it) {
+    const { repeat, cleanNote } = parseScheduleMeta(it);
+    const repeatLabels = {
+        harian: "Harian",
+        mingguan: "Mingguan",
+        bulanan: "Bulanan",
+        sekali: "",
+    };
+    const repeatLabel = repeatLabels[repeat];
+    const whenText = formatScheduleWhen(it, repeat);
+    return `
+    <div class="item-card">
+      <div class="item-body">
+        <div class="item-title">
+          <span class="badge">${esc(it.category || "Acara")}</span>
+          ${repeatLabel ? `<span class="badge">${esc(repeatLabel)}</span>` : ""}
+          ${esc(it.title)}
+        </div>
+        <div class="item-meta">${whenText} ${
+        it.time ? `• ⏰ ${esc(it.time)}` : ""
+    } • Oleh: ${esc(it.added_by || "-")}</div>
+        ${cleanNote ? `<div class="item-meta">${esc(cleanNote)}</div>` : ""}
+      </div>
+      <div class="item-actions">
+        <button class="edit-btn" onclick="editSchedule('${esc(
+            it.id
+        )}')" title="Ubah">✏️</button>
+        <button class="del-btn" onclick="deleteSchedule('${esc(
+            it.id
+        )}')" title="Hapus">🗑️</button>
+      </div>
+    </div>
+  `;
 }
 
 function renderSchedules() {
     const list = $("schedule-list");
     const items = state.data.schedules || [];
+
+    document
+        .querySelectorAll("#schedule-filters .chip")
+        .forEach((chip) =>
+            chip.classList.toggle(
+                "active",
+                chip.dataset.filter === state.scheduleFilter
+            )
+        );
+
     if (!items.length) {
         list.innerHTML = `<div class="empty-state">Belum ada jadwal keluarga.</div>`;
         return;
     }
-    list.innerHTML = items
-        .map(
-            (it) => `
-    <div class="item-card">
-      <div class="item-body">
-        <div class="item-title">
-          <span class="badge">${esc(it.category || "Acara")}</span>
-          ${esc(it.title)}
+
+    const filtered = items.filter((it) => {
+        if (state.scheduleFilter === "all") return true;
+        return parseScheduleMeta(it).repeat === state.scheduleFilter;
+    });
+
+    if (!filtered.length) {
+        list.innerHTML = `<div class="empty-state">Belum ada jadwal untuk format ini.</div>`;
+        return;
+    }
+
+    const groups = [
+        { key: "harian", label: "Jadwal Harian" },
+        { key: "mingguan", label: "Jadwal Mingguan" },
+        { key: "bulanan", label: "Jadwal Bulanan" },
+        { key: "sekali", label: "Jadwal Tanggal Tertentu" },
+    ];
+
+    const sectionsHtml = groups
+        .map((grp) => {
+            const grpItems = filtered.filter(
+                (it) => parseScheduleMeta(it).repeat === grp.key
+            );
+            if (!grpItems.length) return "";
+            return `
+      <section class="tugas-group">
+        <div class="section-head">
+          <h2>${esc(grp.label)}</h2>
         </div>
-        <div class="item-meta">📅 ${esc(it.date)} ${
-                it.time ? `• ⏰ ${esc(it.time)}` : ""
-            } • Oleh: ${esc(it.added_by || "-")}</div>
-        ${it.note ? `<div class="item-meta">${esc(it.note)}</div>` : ""}
+        <div class="list">
+          ${grpItems.map(renderScheduleCard).join("")}
+        </div>
+      </section>
+    `;
+        })
+        .filter(Boolean);
+
+    list.innerHTML = sectionsHtml.join("");
+}
+
+function renderChoreCard(it) {
+    const isDone = Boolean(it.done);
+    return `
+    <div class="item-card ${isDone ? "done" : ""}">
+      <button class="check-btn ${
+          isDone ? "checked" : ""
+      }" onclick="toggleChore('${esc(it.id)}', ${isDone})">${
+        isDone ? "✓" : ""
+    }</button>
+      <div class="item-body">
+        <div class="item-title">${esc(it.title)}</div>
+        <div class="item-meta">Penanggung jawab: ${esc(
+            it.assignee || "Semua"
+        )}</div>
       </div>
-      <button class="del-btn" onclick="deleteSchedule('${
-          it.id
-      }')" title="Hapus">🗑️</button>
+      <div class="item-actions">
+        <button class="edit-btn" onclick="editChore('${esc(
+            it.id
+        )}')" title="Ubah">✏️</button>
+        <button class="del-btn" onclick="deleteChore('${esc(
+            it.id
+        )}')" title="Hapus">🗑️</button>
+      </div>
     </div>
-  `
-        )
-        .join("");
+  `;
 }
 
 function renderChores() {
     const list = $("chore-list");
     const items = state.data.chores || [];
+
+    if (
+        typeof getWeekStartUnix === "function" &&
+        typeof getWeekRangeLabel === "function"
+    ) {
+        $("chore-week-badge").textContent = `Minggu: ${getWeekRangeLabel(
+            getWeekStartUnix()
+        )} (Reset otomatis tiap Senin)`;
+    }
+
+    const filterOptions = [...state.members];
+    if (
+        state.choreFilter !== "all" &&
+        !filterOptions.includes(state.choreFilter)
+    ) {
+        state.choreFilter = "all";
+    }
+
+    const filtersEl = $("chore-filters");
+    filtersEl.innerHTML = [
+        `<button type="button" class="chip ${
+            state.choreFilter === "all" ? "active" : ""
+        }" data-filter="all">Semua</button>`,
+        ...filterOptions.map(
+            (name) =>
+                `<button type="button" class="chip ${
+                    state.choreFilter === name ? "active" : ""
+                }" data-filter="${esc(name)}">${esc(name)}</button>`
+        ),
+    ].join("");
+
+    const matchFilter = (it) =>
+        state.choreFilter === "all" || it.assignee === state.choreFilter;
+
+    const visibleItems = items.filter(matchFilter);
+    const doneCount = visibleItems.filter((it) => Boolean(it.done)).length;
+    $(
+        "chore-progress"
+    ).textContent = `${doneCount} / ${visibleItems.length} selesai`;
+
     if (!items.length) {
         list.innerHTML = `<div class="empty-state">Belum ada tugas rumah.</div>`;
         return;
     }
-    const routineGroupMap = new Map();
+
+    const choreMap = new Map(items.map((it) => [it.id, it]));
+    const routineIds = new Set(
+        typeof WEEKLY_CHORES !== "undefined"
+            ? WEEKLY_CHORES.map((r) => r.id)
+            : []
+    );
+
+    const sectionsHtml = [];
+
     if (
-        typeof WEEKLY_CHORES !== "undefined" &&
-        typeof WEEKLY_CHORE_GROUPS !== "undefined"
+        typeof WEEKLY_CHORE_GROUPS !== "undefined" &&
+        typeof WEEKLY_CHORES !== "undefined"
     ) {
-        const groupLabelMap = new Map(
-            WEEKLY_CHORE_GROUPS.map((g) => [g.id, g.label])
-        );
-        for (const rt of WEEKLY_CHORES) {
-            routineGroupMap.set(rt.id, groupLabelMap.get(rt.group) || "");
+        for (const grp of WEEKLY_CHORE_GROUPS) {
+            const groupItems = WEEKLY_CHORES.filter((rt) => rt.group === grp.id)
+                .map((rt) => choreMap.get(rt.id))
+                .filter((it) => Boolean(it) && matchFilter(it));
+
+            if (!groupItems.length) continue;
+
+            const sortedGroup = [...groupItems].sort(
+                (a, b) => Number(a.done) - Number(b.done)
+            );
+            sectionsHtml.push(`
+      <section class="tugas-group">
+        <div class="section-head">
+          <h2>${esc(grp.label)}</h2>
+        </div>
+        <div class="list">
+          ${sortedGroup.map(renderChoreCard).join("")}
+        </div>
+      </section>
+    `);
         }
     }
-    const sorted = [...items].sort((a, b) => Number(a.done) - Number(b.done));
-    list.innerHTML = sorted
-        .map((it) => {
-            const grpLabel = routineGroupMap.get(it.id);
-            return `
-    <div class="item-card ${it.done ? "done" : ""}">
-      <button class="check-btn ${
-          it.done ? "checked" : ""
-      }" onclick="toggleChore('${it.id}', ${Boolean(it.done)})">${
-                it.done ? "✓" : ""
-            }</button>
-      <div class="item-body">
-        <div class="item-title">${
-            grpLabel ? `<span class="badge">${esc(grpLabel)}</span>` : ""
-        }${esc(it.title)}</div>
-        <div class="item-meta">Penanggung jawab: ${esc(
-            it.assignee || "Semua"
-        )}</div>
-      </div>
-      <button class="del-btn" onclick="deleteChore('${
-          it.id
-      }')" title="Hapus">🗑️</button>
-    </div>
-  `;
-        })
-        .join("");
+
+    const customItems = items.filter(
+        (it) => !routineIds.has(it.id) && matchFilter(it)
+    );
+    if (customItems.length > 0) {
+        const sortedCustom = [...customItems].sort(
+            (a, b) => Number(a.done) - Number(b.done)
+        );
+        sectionsHtml.push(`
+      <section class="tugas-group">
+        <div class="section-head">
+          <h2>Tugas Tambahan</h2>
+        </div>
+        <div class="list">
+          ${sortedCustom.map(renderChoreCard).join("")}
+        </div>
+      </section>
+    `);
+    }
+
+    list.innerHTML =
+        sectionsHtml.join("") ||
+        `<div class="empty-state">Belum ada tugas untuk filter ini.</div>`;
 }
 
 function renderNotes() {
@@ -353,13 +744,85 @@ function renderNotes() {
             it.updated_by || "-"
         )}</div>
       </div>
-      <button class="del-btn" onclick="deleteNote('${
-          it.id
-      }')" title="Hapus">🗑️</button>
+      <div class="item-actions">
+        <button class="edit-btn" onclick="editNote('${esc(
+            it.id
+        )}')" title="Ubah">✏️</button>
+        <button class="del-btn" onclick="deleteNote('${esc(
+            it.id
+        )}')" title="Hapus">🗑️</button>
+      </div>
     </div>
   `
         )
         .join("");
+}
+
+// Edit Helpers
+function cancelShopEdit() {
+    state.editing.shopping = null;
+    $("form-shopping").classList.remove("editing");
+    $("btn-submit-shop").textContent = "+ Tambah Belanjaan";
+    $("btn-cancel-shop").classList.add("hidden");
+    $("shop-name").value = "";
+    $("shop-qty").value = "";
+}
+
+function cancelFinanceEdit() {
+    state.editing.finance = null;
+    $("form-finance").classList.remove("editing");
+    $("btn-submit-fin").textContent = "+ Catat Keuangan";
+    $("btn-cancel-fin").classList.add("hidden");
+    $("fin-type").value = "out";
+    $("fin-amount").value = "";
+    $("fin-title").value = "";
+    $("fin-cat").value = "Dapur/Makan";
+    $("fin-date").value = new Date().toISOString().slice(0, 10);
+}
+
+function cancelScheduleEdit() {
+    state.editing.schedule = null;
+    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    $("form-schedule").classList.remove("editing");
+    $("btn-submit-sched").textContent = "+ Simpan Jadwal";
+    $("btn-cancel-sched").classList.add("hidden");
+    $("sched-title").value = "";
+    $("sched-repeat").value = "sekali";
+    $("sched-date").value = today;
+    $("sched-weekday").value = String(now.getDay());
+    $("sched-monthday").value = String(now.getDate());
+    updateScheduleWhenInputs();
+    $("sched-time").value = "";
+    $("sched-cat").value = "Acara";
+    $("sched-note").value = "";
+}
+
+function cancelChoreEdit() {
+    state.editing.chore = null;
+    $("form-chore").classList.remove("editing");
+    $("btn-submit-chore").textContent = "+ Tambah Tugas";
+    $("btn-cancel-chore").classList.add("hidden");
+    $("chore-title").value = "";
+    populateChoreAssigneeSelect(state.name);
+}
+
+function cancelNoteEdit() {
+    state.editing.note = null;
+    $("form-note").classList.remove("editing");
+    $("btn-submit-note").textContent = "+ Simpan Info";
+    $("btn-cancel-note").classList.add("hidden");
+    $("note-title").value = "";
+    $("note-cat").value = "Rumah";
+    $("note-content").value = "";
+}
+
+function resetAllEdits() {
+    cancelShopEdit();
+    cancelFinanceEdit();
+    cancelScheduleEdit();
+    cancelChoreEdit();
+    cancelNoteEdit();
 }
 
 // Actions
@@ -370,18 +833,83 @@ window.toggleShop = async (id, currentDone) => {
     });
     loadData();
 };
+window.editShop = (id) => {
+    const it = (state.data?.shopping || []).find((x) => x.id === id);
+    if (!it) return;
+    state.editing.shopping = id;
+    $("shop-name").value = it.name || "";
+    $("shop-qty").value = it.qty || "";
+    $("form-shopping").classList.add("editing");
+    $("btn-submit-shop").textContent = "Simpan Perubahan";
+    $("btn-cancel-shop").classList.remove("hidden");
+    $("form-shopping").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("shop-name").focus();
+};
 window.deleteShop = async (id) => {
+    if (state.editing.shopping === id) cancelShopEdit();
     await sb(`shopping_items?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
     loadData();
 };
+
+window.editFinance = (id) => {
+    const it = (state.data?.finance || []).find((x) => x.id === id);
+    if (!it) return;
+    state.editing.finance = id;
+    $("fin-type").value = it.type || "out";
+    $("fin-amount").value = it.amount || "";
+    $("fin-title").value = it.title || "";
+    $("fin-cat").value = it.category || "Lainnya";
+    $("fin-date").value = it.tx_date || new Date().toISOString().slice(0, 10);
+    $("form-finance").classList.add("editing");
+    $("btn-submit-fin").textContent = "Simpan Perubahan";
+    $("btn-cancel-fin").classList.remove("hidden");
+    $("form-finance").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("fin-amount").focus();
+};
+window.deleteFinance = async (id) => {
+    if (state.editing.finance === id) cancelFinanceEdit();
+    await sb(`finance_items?id=eq.${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+    loadData();
+};
+
+window.editSchedule = (id) => {
+    const it = (state.data?.schedules || []).find((x) => x.id === id);
+    if (!it) return;
+    const { repeat, cleanNote } = parseScheduleMeta(it);
+    const today = new Date().toISOString().slice(0, 10);
+    const dt = it.date ? new Date(`${it.date}T00:00:00`) : new Date();
+    initScheduleMonthdayOptions();
+
+    state.editing.schedule = id;
+    $("sched-title").value = it.title || "";
+    $("sched-repeat").value = repeat;
+    $("sched-date").value = it.date || today;
+    if (!Number.isNaN(dt.getTime())) {
+        $("sched-weekday").value = String(dt.getDay());
+        $("sched-monthday").value = String(dt.getDate());
+    }
+    updateScheduleWhenInputs();
+    $("sched-time").value = it.time || "";
+    $("sched-cat").value = it.category || "Acara";
+    $("sched-note").value = cleanNote;
+    $("form-schedule").classList.add("editing");
+    $("btn-submit-sched").textContent = "Simpan Perubahan";
+    $("btn-cancel-sched").classList.remove("hidden");
+    $("form-schedule").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("sched-title").focus();
+};
 window.deleteSchedule = async (id) => {
+    if (state.editing.schedule === id) cancelScheduleEdit();
     await sb(`schedule_items?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
     loadData();
 };
+
 window.toggleChore = async (id, currentDone) => {
     await sb(`chore_items?id=eq.${encodeURIComponent(id)}`, {
         method: "PATCH",
@@ -389,58 +917,115 @@ window.toggleChore = async (id, currentDone) => {
     });
     loadData();
 };
+window.editChore = (id) => {
+    const it = (state.data?.chores || []).find((x) => x.id === id);
+    if (!it) return;
+    state.editing.chore = id;
+    $("chore-title").value = it.title || "";
+    populateChoreAssigneeSelect(it.assignee || state.name);
+    $("form-chore").classList.add("editing");
+    $("btn-submit-chore").textContent = "Simpan Perubahan";
+    $("btn-cancel-chore").classList.remove("hidden");
+    $("form-chore").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("chore-title").focus();
+};
 window.deleteChore = async (id) => {
+    if (state.editing.chore === id) cancelChoreEdit();
     await sb(`chore_items?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
     loadData();
 };
-window.deleteNote = async (id) => {
-    await sb(`info_notes?id=eq.${encodeURIComponent(id)}`, {
-        method: "DELETE",
-    });
-    loadData();
+
+window.editNote = (id) => {
+    const it = (state.data?.notes || []).find((x) => x.id === id);
+    if (!it) return;
+    state.editing.note = id;
+    $("note-title").value = it.title || "";
+    $("note-cat").value = it.category || "Rumah";
+    $("note-content").value = it.content || "";
+    $("form-note").classList.add("editing");
+    $("btn-submit-note").textContent = "Simpan Perubahan";
+    $("btn-cancel-note").classList.remove("hidden");
+    $("form-note").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("note-title").focus();
 };
-window.deleteFinance = async (id) => {
-    await sb(`finance_items?id=eq.${encodeURIComponent(id)}`, {
+window.deleteNote = async (id) => {
+    if (state.editing.note === id) cancelNoteEdit();
+    await sb(`info_notes?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
     loadData();
 };
 
 // Event Listeners
-$("login-form").addEventListener("submit", (e) => {
+$("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const name = $("login-name").value.trim();
+    const rawName = $("login-name").value.trim();
     const errEl = $("login-error");
+    const submitBtn = $("btn-login-submit");
     errEl.classList.add("hidden");
-    if (!name) {
-        errEl.textContent = "Nama panggilan wajib diisi";
+
+    if (!rawName) {
+        errEl.textContent = "Nama anggota wajib diisi";
         errEl.classList.remove("hidden");
         return;
     }
-    state.name = name;
-    localStorage.setItem("family_user", name);
-    showApp();
+
+    submitBtn.disabled = true;
+    try {
+        const members = await fetchAllowedMembers();
+        const matched = matchMemberName(rawName, members);
+        if (!matched) {
+            errEl.textContent = `Nama "${rawName}" tidak terdaftar. Hanya ${members.join(
+                ", "
+            )} yang dapat masuk.`;
+            errEl.classList.remove("hidden");
+            return;
+        }
+        state.name = matched;
+        localStorage.setItem("family_user", matched);
+        showApp();
+    } finally {
+        submitBtn.disabled = false;
+    }
 });
 
 $("form-shopping").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await sb("shopping_items", {
-        method: "POST",
-        body: JSON.stringify({
-            id: makeID(),
-            name: $("shop-name").value.trim(),
-            qty: $("shop-qty").value.trim(),
-            done: false,
-            added_by: state.name,
-            created_at: Math.floor(Date.now() / 1000),
-        }),
-    });
-    $("shop-name").value = "";
-    $("shop-qty").value = "";
+    const name = $("shop-name").value.trim();
+    const qty = $("shop-qty").value.trim();
+    if (!name) return;
+
+    if (state.editing.shopping) {
+        await sb(
+            `shopping_items?id=eq.${encodeURIComponent(
+                state.editing.shopping
+            )}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify({ name, qty }),
+            }
+        );
+        cancelShopEdit();
+    } else {
+        await sb("shopping_items", {
+            method: "POST",
+            body: JSON.stringify({
+                id: makeID(),
+                name,
+                qty,
+                done: false,
+                added_by: state.name,
+                created_at: Math.floor(Date.now() / 1000),
+            }),
+        });
+        $("shop-name").value = "";
+        $("shop-qty").value = "";
+    }
     loadData();
 });
+$("btn-cancel-shop").addEventListener("click", cancelShopEdit);
 
 $("btn-clear-shop").addEventListener("click", async () => {
     await sb("shopping_items?done=eq.true", { method: "DELETE" });
@@ -451,91 +1036,199 @@ $("form-finance").addEventListener("submit", async (e) => {
     e.preventDefault();
     const amount = parseInt($("fin-amount").value, 10);
     if (!amount || amount <= 0) return;
+    const type = $("fin-type").value;
+    const title = $("fin-title").value.trim();
+    const category = $("fin-cat").value;
     const txDate = $("fin-date").value;
-    await sb("finance_items", {
-        method: "POST",
-        body: JSON.stringify({
-            id: makeID(),
-            type: $("fin-type").value,
-            amount,
-            title: $("fin-title").value.trim(),
-            category: $("fin-cat").value,
-            tx_date: txDate,
-            added_by: state.name,
-            created_at: Math.floor(Date.now() / 1000),
-        }),
-    });
-    $("fin-amount").value = "";
-    $("fin-title").value = "";
+
+    if (state.editing.finance) {
+        await sb(
+            `finance_items?id=eq.${encodeURIComponent(state.editing.finance)}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify({
+                    type,
+                    amount,
+                    title,
+                    category,
+                    tx_date: txDate,
+                }),
+            }
+        );
+        cancelFinanceEdit();
+    } else {
+        await sb("finance_items", {
+            method: "POST",
+            body: JSON.stringify({
+                id: makeID(),
+                type,
+                amount,
+                title,
+                category,
+                tx_date: txDate,
+                added_by: state.name,
+                created_at: Math.floor(Date.now() / 1000),
+            }),
+        });
+        $("fin-amount").value = "";
+        $("fin-title").value = "";
+    }
+
     const curStart = $("fin-date-start").value;
     const curEnd = $("fin-date-end").value;
     if (!curStart || txDate < curStart) $("fin-date-start").value = txDate;
     if (!curEnd || txDate > curEnd) $("fin-date-end").value = txDate;
     loadData();
 });
+$("btn-cancel-fin").addEventListener("click", cancelFinanceEdit);
 
 $("fin-date-start").addEventListener("change", renderFinance);
 $("fin-date-end").addEventListener("change", renderFinance);
 
+$("sched-repeat").addEventListener("change", updateScheduleWhenInputs);
+
+$("schedule-filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".chip");
+    if (!btn) return;
+    state.scheduleFilter = btn.dataset.filter || "all";
+    renderSchedules();
+});
+
 $("form-schedule").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await sb("schedule_items", {
-        method: "POST",
-        body: JSON.stringify({
-            id: makeID(),
-            title: $("sched-title").value.trim(),
-            date: $("sched-date").value,
-            time: $("sched-time").value,
-            category: $("sched-cat").value,
-            note: $("sched-note").value.trim(),
-            added_by: state.name,
-            created_at: Math.floor(Date.now() / 1000),
-        }),
-    });
-    $("sched-title").value = "";
-    $("sched-note").value = "";
+    const title = $("sched-title").value.trim();
+    const repeat = $("sched-repeat").value || "sekali";
+    const date = resolveScheduleDate();
+    const time = $("sched-time").value;
+    const category = $("sched-cat").value;
+    const cleanNote = $("sched-note").value.trim();
+    if (!title || !date) return;
+
+    if (state.editing.schedule) {
+        await saveScheduleRecord(
+            "PATCH",
+            `schedule_items?id=eq.${encodeURIComponent(
+                state.editing.schedule
+            )}`,
+            { title, date, time, category },
+            repeat,
+            cleanNote
+        );
+        cancelScheduleEdit();
+    } else {
+        await saveScheduleRecord(
+            "POST",
+            "schedule_items",
+            {
+                id: makeID(),
+                title,
+                date,
+                time,
+                category,
+                added_by: state.name,
+                created_at: Math.floor(Date.now() / 1000),
+            },
+            repeat,
+            cleanNote
+        );
+        $("sched-title").value = "";
+        $("sched-note").value = "";
+    }
     loadData();
 });
+$("btn-cancel-sched").addEventListener("click", cancelScheduleEdit);
 
 $("form-chore").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await sb("chore_items", {
-        method: "POST",
-        body: JSON.stringify({
-            id: makeID(),
-            title: $("chore-title").value.trim(),
-            assignee: $("chore-assignee").value.trim() || state.name,
-            done: false,
-            created_at: Math.floor(Date.now() / 1000),
-        }),
-    });
-    $("chore-title").value = "";
-    $("chore-assignee").value = "";
+    const title = $("chore-title").value.trim();
+    const assignee = $("chore-assignee").value || state.name;
+    if (!title) return;
+
+    if (state.editing.chore) {
+        await sb(
+            `chore_items?id=eq.${encodeURIComponent(state.editing.chore)}`,
+            {
+                method: "PATCH",
+                body: JSON.stringify({ title, assignee }),
+            }
+        );
+        cancelChoreEdit();
+    } else {
+        await sb("chore_items", {
+            method: "POST",
+            body: JSON.stringify({
+                id: makeID(),
+                title,
+                assignee,
+                done: false,
+                created_at: Math.floor(Date.now() / 1000),
+            }),
+        });
+        $("chore-title").value = "";
+        populateChoreAssigneeSelect(state.name);
+    }
     loadData();
+});
+$("btn-cancel-chore").addEventListener("click", cancelChoreEdit);
+
+$("chore-filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".chip");
+    if (!btn) return;
+    state.choreFilter = btn.dataset.filter || "all";
+    renderChores();
+});
+
+$("btn-reset-week").addEventListener("click", async () => {
+    if (!confirm("Reset semua ceklis tugas untuk minggu ini?")) return;
+    if (typeof syncWeeklyChores === "function") {
+        await syncWeeklyChores(sb, state.data?.chores || [], true);
+        loadData();
+    }
 });
 
 $("form-note").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await sb("info_notes", {
-        method: "POST",
-        body: JSON.stringify({
-            id: makeID(),
-            title: $("note-title").value.trim(),
-            category: $("note-cat").value,
-            content: $("note-content").value.trim(),
-            updated_by: state.name,
-            updated_at: Math.floor(Date.now() / 1000),
-        }),
-    });
-    $("note-title").value = "";
-    $("note-content").value = "";
+    const title = $("note-title").value.trim();
+    const category = $("note-cat").value;
+    const content = $("note-content").value.trim();
+    if (!title || !content) return;
+
+    if (state.editing.note) {
+        await sb(`info_notes?id=eq.${encodeURIComponent(state.editing.note)}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+                title,
+                category,
+                content,
+                updated_by: state.name,
+                updated_at: Math.floor(Date.now() / 1000),
+            }),
+        });
+        cancelNoteEdit();
+    } else {
+        await sb("info_notes", {
+            method: "POST",
+            body: JSON.stringify({
+                id: makeID(),
+                title,
+                category,
+                content,
+                updated_by: state.name,
+                updated_at: Math.floor(Date.now() / 1000),
+            }),
+        });
+        $("note-title").value = "";
+        $("note-content").value = "";
+    }
     loadData();
 });
+$("btn-cancel-note").addEventListener("click", cancelNoteEdit);
 
 // Tab navigation
 document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
+        state.activeTab = tab;
         document
             .querySelectorAll(".nav-btn")
             .forEach((b) => b.classList.remove("active"));
@@ -572,6 +1265,17 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
-if (state.name) {
-    showApp();
-}
+(async function init() {
+    const members = await fetchAllowedMembers();
+    if (state.name) {
+        const matched = matchMemberName(state.name, members);
+        if (matched) {
+            state.name = matched;
+            localStorage.setItem("family_user", matched);
+            showApp();
+        } else {
+            localStorage.removeItem("family_user");
+            state.name = "";
+        }
+    }
+})();
