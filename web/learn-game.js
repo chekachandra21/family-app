@@ -122,7 +122,9 @@
         }
         return {
             prompt: `${a} ${sign} ${b} = ?`,
-            say: `${a} ${isPlus ? "tambah" : "kurang"} ${b} sama dengan berapa?`,
+            say: `${a} ${
+                isPlus ? "tambah" : "kurang"
+            } ${b} sama dengan berapa?`,
             visual: isPlus
                 ? `${"🟢".repeat(a)} + ${"🔵".repeat(b)}`
                 : `${"🟢".repeat(a)}`,
@@ -337,78 +339,9 @@
         timer: null,
     };
 
-    // --- Statistik harian (lokal) ---
-    function statsKey() {
-        const who = localStorage.getItem("family_user") || "anak";
-        const today = new Date().toISOString().slice(0, 10);
-        return `learn_game_${who}_${today}`;
-    }
-
-    function readStats() {
-        try {
-            return (
-                JSON.parse(localStorage.getItem(statsKey())) || {
-                    rounds: 0,
-                    correct: 0,
-                }
-            );
-        } catch {
-            return { rounds: 0, correct: 0 };
-        }
-    }
-
-    function saveStats(correct) {
-        const s = readStats();
-        s.rounds += 1;
-        s.correct += correct;
-        localStorage.setItem(statsKey(), JSON.stringify(s));
-        renderDailyStats();
-    }
-
-    function renderDailyStats() {
-        const box = el("game-daily");
-        if (!box) return;
-        const s = readStats();
-        box.textContent = s.rounds
-            ? `Hari ini: ${s.rounds} ronde • ${s.correct} jawaban benar 🎉`
-            : "Belum main hari ini. Yuk mulai!";
-    }
-
-    // --- UI ---
-    function renderMenu() {
-        const menu = el("game-menu");
-        if (!menu) return;
-        const pref = Number(window.LearnGame.preferredAge) || 0;
-        const ages = [4, 6].sort((a, b) =>
-            a === pref ? -1 : b === pref ? 1 : a - b
-        );
-        menu.innerHTML = ages
-            .map((age) => {
-                const items = Object.entries(MODES).filter(
-                    ([, m]) => m.age === age
-                );
-                return `
-      <div class="game-age-head">Umur ${age} Tahun${
-                    age === pref ? " ⭐" : ""
-                }</div>
-      ${items
-          .map(
-              ([key, m]) => `
-        <button type="button" class="game-mode-btn" data-mode="${key}">
-          <span class="game-mode-icon">${m.icon}</span>
-          <span class="game-mode-text">
-            <strong>${safe(m.label)}</strong>
-            <small>${safe(m.desc)} • ${m.questions} soal</small>
-          </span>
-        </button>`
-          )
-          .join("")}`;
-            })
-            .join("");
-    }
-
+    // --- UI (game hanya dibuka lewat Challenge di jadwal tugas) ---
     function showPane(name) {
-        ["game-menu-pane", "game-play", "game-result"].forEach((id) => {
+        ["game-play", "game-result"].forEach((id) => {
             const pane = el(id);
             if (pane) pane.classList.toggle("hidden", id !== name);
         });
@@ -423,9 +356,9 @@
 
     function updateProgress() {
         const m = MODES[game.mode];
-        el("game-progress").textContent = `Soal ${game.index} / ${
-            m.questions
-        } • Skor ${game.score}`;
+        el(
+            "game-progress"
+        ).textContent = `Soal ${game.index} / ${m.questions} • Skor ${game.score}`;
     }
 
     function startMode(modeKey) {
@@ -436,12 +369,8 @@
         game.score = 0;
 
         const banner = el("game-challenge-banner");
-        if (game.challenge) {
-            banner.textContent = `🎓 Challenge: ${game.challenge.title} • minimal skor ${MODES[modeKey].pass}`;
-            banner.classList.remove("hidden");
-        } else {
-            banner.classList.add("hidden");
-        }
+        banner.textContent = `🎓 Challenge: ${game.challenge.title} • minimal skor ${MODES[modeKey].pass}`;
+        banner.classList.remove("hidden");
 
         showPane("game-play");
         nextQuestion();
@@ -532,14 +461,10 @@
                 : stars === 2
                 ? "Bagus! Coba lagi biar dapat 3 bintang 💪"
                 : "Terus berlatih ya, pasti bisa! 😊";
-        if (m.autoSpeak) speak(passed ? "Hebat! Kamu berhasil" : "Ayo coba lagi");
-        saveStats(game.score);
+        if (m.autoSpeak)
+            speak(passed ? "Hebat! Kamu berhasil" : "Ayo coba lagi");
 
         const box = el("game-challenge-result");
-        if (!game.challenge) {
-            box.classList.add("hidden");
-            return;
-        }
         box.classList.remove("hidden");
         if (!passed) {
             box.className = "game-challenge-result no";
@@ -560,43 +485,29 @@
         }
     }
 
+    // Wajib dipanggil dengan mode + challenge (dari tugas terjadwal)
     function open(opts = {}) {
+        if (!opts.challenge || !MODES[opts.mode]) return;
         clearTimer();
-        game.challenge = opts.challenge || null;
-        renderMenu();
-        renderDailyStats();
+        game.challenge = opts.challenge;
         el("game-modal").classList.remove("hidden");
-        if (opts.mode && MODES[opts.mode]) {
-            startMode(opts.mode);
-        } else {
-            showPane("game-menu-pane");
-        }
+        startMode(opts.mode);
     }
 
     function close() {
         clearTimer();
         game.challenge = null;
+        game.current = null;
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
         el("game-modal").classList.add("hidden");
     }
 
-    function backToMenu() {
-        clearTimer();
-        game.challenge = null;
-        renderMenu();
-        renderDailyStats();
-        showPane("game-menu-pane");
-    }
-
     // --- Event binding ---
     document.addEventListener("click", (e) => {
-        if (e.target.closest("#btn-open-game")) {
-            open();
-            return;
-        }
         if (
             e.target.closest("#btn-close-game") ||
-            e.target.closest("#btn-game-exit")
+            e.target.closest("#btn-game-exit") ||
+            e.target.closest("#btn-game-quit")
         ) {
             close();
             return;
@@ -605,25 +516,13 @@
             if (game.current) speak(game.current.say || game.current.prompt);
             return;
         }
-        const modeBtn = e.target.closest(".game-mode-btn");
-        if (modeBtn) {
-            startMode(modeBtn.dataset.mode);
-            return;
-        }
         const optBtn = e.target.closest("#game-options .game-opt");
         if (optBtn) {
             answerQuestion(optBtn.dataset.val, optBtn);
             return;
         }
-        if (e.target.closest("#btn-game-again")) {
+        if (e.target.closest("#btn-game-again") && game.challenge) {
             startMode(game.mode);
-            return;
-        }
-        if (
-            e.target.closest("#btn-game-menu") ||
-            e.target.closest("#btn-game-quit")
-        ) {
-            backToMenu();
         }
     });
 
@@ -631,6 +530,5 @@
         MODES,
         open,
         close,
-        preferredAge: 0,
     };
 })();

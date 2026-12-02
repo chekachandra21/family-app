@@ -565,46 +565,6 @@ textarea:focus {
 }
 
 /* Game Belajar */
-.game-cta {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: linear-gradient(135deg, #0f766e, #14b8a6);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius);
-  padding: 14px;
-  margin-bottom: 12px;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.25);
-}
-
-.game-cta-icon {
-  font-size: 28px;
-}
-
-.game-cta-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.game-cta-text strong {
-  font-size: 15px;
-}
-
-.game-cta-text small {
-  font-size: 12px;
-  opacity: 0.9;
-}
-
-.game-cta-arrow {
-  font-size: 24px;
-  opacity: 0.8;
-}
-
 .game-card {
   max-height: 90dvh;
   overflow-y: auto;
@@ -613,49 +573,6 @@ textarea:focus {
 
 .game-card .section-head {
   margin-top: 0;
-}
-
-.game-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.game-mode-btn {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--bg);
-  border: 1.5px solid var(--border);
-  border-radius: 12px;
-  padding: 12px;
-  text-align: left;
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--text);
-}
-
-.game-mode-btn:active {
-  border-color: var(--primary);
-}
-
-.game-mode-icon {
-  font-size: 26px;
-}
-
-.game-mode-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.game-mode-text strong {
-  font-size: 15px;
-}
-
-.game-mode-text small {
-  font-size: 12px;
-  color: var(--muted);
 }
 
 .game-topline {
@@ -750,10 +667,6 @@ textarea:focus {
   margin-top: 4px;
 }
 
-#btn-game-exit {
-  margin-top: 10px;
-}
-
 /* Umur 4 tahun: 3 pilihan besar */
 .game-options.three {
   grid-template-columns: repeat(3, 1fr);
@@ -765,15 +678,7 @@ textarea:focus {
   line-height: 1;
 }
 
-.game-age-head {
-  text-align: left;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--primary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin: 8px 2px 0;
-}
+
 
 .game-prompt-row {
   display: flex;
