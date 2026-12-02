@@ -232,6 +232,15 @@
           <h2 id="chore-heading">Tugas Rumah</h2>
         </div>
 
+        <button type="button" id="btn-open-game" class="game-cta">
+          <span class="game-cta-icon">🎮</span>
+          <span class="game-cta-text">
+            <strong>Game Belajar (Umur 6 Tahun)</strong>
+            <small>Berhitung, huruf, membaca &amp; hitung benda</small>
+          </span>
+          <span class="game-cta-arrow">›</span>
+        </button>
+
         <div class="card tugas-toolbar">
           <div class="tugas-stats">
             <span id="chore-progress" class="badge">0 / 0 selesai</span>
@@ -324,7 +333,51 @@
     </div>
   </div>
 
+  <!-- Modal Game Belajar -->
+  <div id="game-modal" class="modal hidden">
+    <div class="modal-card game-card">
+      <div class="section-head">
+        <h2>🎮 Game Belajar</h2>
+        <button id="btn-close-game" class="icon-btn">✕</button>
+      </div>
+
+      <!-- Pilih Mode -->
+      <div id="game-menu-pane">
+        <p class="muted small-text" id="game-daily">Belum main hari ini. Yuk mulai!</p>
+        <div id="game-menu" class="game-menu"></div>
+      </div>
+
+      <!-- Bermain -->
+      <div id="game-play" class="hidden">
+        <div class="game-topline">
+          <span class="badge" id="game-mode-title">Game</span>
+          <span class="muted small-text" id="game-progress">Soal 1 / 10</span>
+        </div>
+        <div id="game-prompt" class="game-prompt"></div>
+        <div id="game-visual" class="game-visual"></div>
+        <div id="game-options" class="game-options"></div>
+        <div id="game-feedback" class="game-feedback"></div>
+        <button type="button" id="btn-game-quit" class="btn btn-secondary btn-block">Kembali ke Pilihan Game</button>
+      </div>
+
+      <!-- Hasil -->
+      <div id="game-result" class="hidden">
+        <div class="game-result-box">
+          <div id="game-stars" class="game-stars">⭐⭐⭐</div>
+          <div id="game-score-text" class="game-score-text">Skor 0 dari 10</div>
+          <p id="game-score-note" class="muted"></p>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="btn-game-again" class="btn btn-primary btn-block">Main Lagi</button>
+          <button type="button" id="btn-game-menu" class="btn btn-secondary">Ganti Game</button>
+        </div>
+        <button type="button" id="btn-game-exit" class="btn-link">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <script src="./app.js"></script>
+  <script src="./learn-game.js"></script>
 </body>
 
 </html>
