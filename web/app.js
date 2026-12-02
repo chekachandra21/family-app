@@ -314,6 +314,78 @@ function encodeTitleWithRepeat(repeat, dueDate, cleanTitle) {
     return `${tag} ${cleanTitle}`.trim();
 }
 
+// Challenge Belajar: disimpan sebagai tag "[Belajar:<mode>]" di judul tugas
+function getGameModes() {
+    return (window.LearnGame && window.LearnGame.MODES) || {};
+}
+
+function parseChallenge(cleanTitle) {
+    const m = String(cleanTitle || "").match(/^\[Belajar:([a-z]+)\]\s*(.*)$/is);
+    if (!m) return { game: "", title: String(cleanTitle || "") };
+    return { game: m[1].toLowerCase(), title: m[2].trim() };
+}
+
+function encodeChallengeTitle(game, title) {
+    return game ? `[Belajar:${game}] ${title}`.trim() : title;
+}
+
+function gameLabel(modeKey) {
+    const m = getGameModes()[modeKey];
+    return m ? `${m.icon} ${m.label} (${m.age} th)` : modeKey;
+}
+
+function populateChoreGameSelect(selected) {
+    const sel = $("chore-game");
+    if (!sel) return;
+    const modes = getGameModes();
+    sel.innerHTML = [4, 6]
+        .map((age) => {
+            const opts = Object.entries(modes)
+                .filter(([, m]) => m.age === age)
+                .map(
+                    ([key, m]) =>
+                        `<option value="${key}">${m.icon} ${esc(
+                            m.label
+                        )}</option>`
+                )
+                .join("");
+            return `<optgroup label="Umur ${age} Tahun">${opts}</optgroup>`;
+        })
+        .join("");
+    if (selected && modes[selected]) sel.value = selected;
+}
+
+function updateChoreKindInputs() {
+    const isLearn = $("chore-kind").value === "belajar";
+    $("chore-game").classList.toggle("hidden", !isLearn);
+    $("chore-title").placeholder = isLearn
+        ? "Nama challenge (opsional, cth: Latihan pagi)"
+        : "Tugas rumah (cth: Cuci piring)";
+    $("chore-title").required = !isLearn;
+}
+
+function playChallenge(id) {
+    const it = (state.data?.chores || []).find((x) => x.id === id);
+    if (!it || !window.LearnGame) return;
+    const { cleanTitle } = parseChoreMeta(it);
+    const ch = parseChallenge(cleanTitle);
+    if (!ch.game) return;
+    window.LearnGame.open({
+        mode: ch.game,
+        challenge: {
+            title: ch.title || gameLabel(ch.game),
+            onPass: async () => {
+                await sb(`chore_items?id=eq.${encodeURIComponent(id)}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ done: true }),
+                });
+                loadData();
+            },
+        },
+    });
+}
+window.playChallenge = playChallenge;
+
 async function saveChoreRecord(
     method,
     path,
@@ -405,6 +477,9 @@ function showApp() {
     $("chore-weekday").value = String(now.getDay());
     $("chore-monthday").value = String(now.getDate());
     updateWhenInputs("chore", "harian");
+    populateChoreGameSelect();
+    $("chore-kind").value = "rumah";
+    updateChoreKindInputs();
 
     $("fin-date").value = today;
     $("fin-date-start").value = today;
@@ -722,23 +797,55 @@ function renderChoreCard(it) {
     const repeatLabel = repeatLabels[repeat] || "";
     const whenText = formatRepeatWhen(repeat, dueDate);
     const parent = isParent();
+    const ch = parseChallenge(cleanTitle);
+    const isChallenge = Boolean(ch.game);
+    const mode = getGameModes()[ch.game];
+    const safeId = esc(it.id);
+
+    // Anak wajib main game untuk menyelesaikan challenge; orang tua boleh centang manual
+    const checkAction =
+        isChallenge && !parent
+            ? isDone
+                ? ""
+                : `playChallenge('${safeId}')`
+            : `toggleChore('${safeId}', ${isDone})`;
+
+    const titleText = isChallenge
+        ? ch.title || (mode ? mode.label : "Challenge Belajar")
+        : cleanTitle;
+
+    const challengeMeta = isChallenge
+        ? `<div class="item-meta">🎮 ${esc(gameLabel(ch.game))}${
+              mode ? ` • lulus: skor ≥ ${mode.pass}/${mode.questions}` : ""
+          }</div>`
+        : "";
+
+    const playBtn =
+        isChallenge && mode
+            ? `<button type="button" class="play-btn" onclick="playChallenge('${safeId}')">${
+                  isDone ? "Main lagi" : "▶ Main"
+              }</button>`
+            : "";
 
     return `
-    <div class="item-card ${isDone ? "done" : ""}">
-      <button class="check-btn ${
-          isDone ? "checked" : ""
-      }" onclick="toggleChore('${esc(it.id)}', ${isDone})">${
-        isDone ? "✓" : ""
-    }</button>
+    <div class="item-card ${isDone ? "done" : ""} ${
+        isChallenge ? "challenge" : ""
+    }">
+      <button class="check-btn ${isDone ? "checked" : ""}" ${
+        checkAction ? `onclick="${checkAction}"` : "disabled"
+    }>${isDone ? "✓" : ""}</button>
       <div class="item-body">
         <div class="item-title">
+          ${isChallenge ? `<span class="badge belajar">🎓 Belajar</span>` : ""}
           ${repeatLabel ? `<span class="badge">${esc(repeatLabel)}</span>` : ""}
-          ${esc(cleanTitle)}
+          ${esc(titleText)}
         </div>
+        ${challengeMeta}
         <div class="item-meta">Penanggung jawab: ${esc(
             it.assignee || "Semua"
         )}${whenText ? ` • ${whenText}` : ""}</div>
       </div>
+      ${playBtn}
       ${
           parent
               ? `<div class="item-actions">
@@ -941,6 +1048,8 @@ function cancelChoreEdit() {
     $("form-chore").classList.remove("editing");
     $("btn-submit-chore").textContent = "+ Tambah Tugas";
     $("btn-cancel-chore").classList.add("hidden");
+    $("chore-kind").value = "rumah";
+    updateChoreKindInputs();
     $("chore-title").value = "";
     $("chore-repeat").value = "harian";
     $("chore-date").value = today;
@@ -1073,7 +1182,11 @@ window.editChore = (id) => {
     initMonthdayOptions("chore-monthday");
 
     state.editing.chore = id;
-    $("chore-title").value = cleanTitle;
+    const ch = parseChallenge(cleanTitle);
+    $("chore-kind").value = ch.game ? "belajar" : "rumah";
+    populateChoreGameSelect(ch.game);
+    updateChoreKindInputs();
+    $("chore-title").value = ch.game ? ch.title : cleanTitle;
     populateChoreAssigneeSelect(it.assignee || state.name);
     $("chore-repeat").value = repeat || "harian";
     $("chore-date").value = dueDate || today;
@@ -1303,15 +1416,23 @@ $("btn-cancel-sched").addEventListener("click", cancelScheduleEdit);
 $("chore-repeat").addEventListener("change", () =>
     updateWhenInputs("chore", "harian")
 );
+$("chore-kind").addEventListener("change", updateChoreKindInputs);
 
 $("form-chore").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!isParent()) return;
-    const cleanTitle = $("chore-title").value.trim();
+
+    const isLearn = $("chore-kind").value === "belajar";
+    const gameKey = isLearn ? $("chore-game").value : "";
+    const typedTitle = $("chore-title").value.trim();
+    const cleanTitle = isLearn
+        ? encodeChallengeTitle(gameKey, typedTitle)
+        : typedTitle;
     const assignee = $("chore-assignee").value || state.name;
     const repeat = $("chore-repeat").value || "harian";
     const dueDate = resolveRepeatDate("chore", "harian");
-    if (!cleanTitle) return;
+
+    if (isLearn ? !gameKey : !typedTitle) return;
 
     if (state.editing.chore) {
         await saveChoreRecord(

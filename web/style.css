@@ -753,3 +753,96 @@ textarea:focus {
 #btn-game-exit {
   margin-top: 10px;
 }
+
+/* Umur 4 tahun: 3 pilihan besar */
+.game-options.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.game-opt.emoji {
+  font-size: 40px;
+  padding: 18px 6px;
+  line-height: 1;
+}
+
+.game-age-head {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 8px 2px 0;
+}
+
+.game-prompt-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.game-prompt-row .game-prompt {
+  margin-bottom: 0;
+}
+
+.game-challenge-banner {
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.game-challenge-result {
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.game-challenge-result.ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.game-challenge-result.no {
+  background: #fee2e2;
+  color: var(--danger);
+}
+
+/* Kartu Challenge Belajar di daftar tugas */
+.item-card.challenge {
+  border-left: 4px solid #f59e0b;
+}
+
+.badge.belajar {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.play-btn {
+  background: #f59e0b;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.item-card.done .play-btn {
+  background: #e5e7eb;
+  color: var(--muted);
+}
+
+.check-btn:disabled {
+  cursor: default;
+}
