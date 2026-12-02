@@ -22,3 +22,17 @@ ALTER TABLE public.schedule_items
 ALTER TABLE public.chore_items
   ADD COLUMN IF NOT EXISTS repeat TEXT NOT NULL DEFAULT 'harian',
   ADD COLUMN IF NOT EXISTS due_date TEXT DEFAULT '';
+
+-- Tabel statistik & riwayat Challenge Belajar
+CREATE TABLE IF NOT EXISTS public.learn_results (
+  id TEXT PRIMARY KEY,
+  member_name TEXT NOT NULL,
+  chore_id TEXT DEFAULT '',
+  mode TEXT NOT NULL,
+  age INTEGER NOT NULL DEFAULT 6,
+  score INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  passed BOOLEAN NOT NULL DEFAULT FALSE,
+  played_at BIGINT NOT NULL
+);
+ALTER TABLE public.learn_results DISABLE ROW LEVEL SECURITY;

@@ -751,3 +751,12 @@ textarea:focus {
 .check-btn:disabled {
   cursor: default;
 }
+
+.learn-stats-section {
+  margin-top: 10px;
+}
+
+.badge.lulus {
+  background: #dcfce7;
+  color: #15803d;
+}

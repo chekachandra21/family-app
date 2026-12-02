@@ -370,10 +370,28 @@ function playChallenge(id) {
     const { cleanTitle } = parseChoreMeta(it);
     const ch = parseChallenge(cleanTitle);
     if (!ch.game) return;
+    const playerName = isParent() ? it.assignee || state.name : state.name;
     window.LearnGame.open({
         mode: ch.game,
         challenge: {
             title: ch.title || gameLabel(ch.game),
+            onFinish: async (res) => {
+                await sb("learn_results", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        id: makeID(),
+                        member_name: playerName,
+                        chore_id: id,
+                        mode: res.mode,
+                        age: res.age,
+                        score: res.score,
+                        total: res.total,
+                        passed: Boolean(res.passed),
+                        played_at: Math.floor(Date.now() / 1000),
+                    }),
+                });
+                loadData();
+            },
             onPass: async () => {
                 await sb(`chore_items?id=eq.${encodeURIComponent(id)}`, {
                     method: "PATCH",
@@ -520,17 +538,27 @@ document.addEventListener("visibilitychange", () => {
 async function loadData() {
     const dot = $("sync-dot");
     try {
-        const [settings, shopping, schedules, chores, notes, finance] =
-            await Promise.all([
-                sb("family_settings?id=eq.1&select=family_name"),
-                sb("shopping_items?select=*&order=created_at.desc"),
-                sb("schedule_items?select=*&order=date.asc,time.asc"),
-                sb("chore_items?select=*&order=created_at.desc"),
-                sb("info_notes?select=*&order=updated_at.desc"),
-                sb(
-                    "finance_items?select=*&order=tx_date.desc,created_at.desc"
-                ).catch(() => null),
-            ]);
+        const [
+            settings,
+            shopping,
+            schedules,
+            chores,
+            notes,
+            finance,
+            learnResults,
+        ] = await Promise.all([
+            sb("family_settings?id=eq.1&select=family_name"),
+            sb("shopping_items?select=*&order=created_at.desc"),
+            sb("schedule_items?select=*&order=date.asc,time.asc"),
+            sb("chore_items?select=*&order=created_at.desc"),
+            sb("info_notes?select=*&order=updated_at.desc"),
+            sb(
+                "finance_items?select=*&order=tx_date.desc,created_at.desc"
+            ).catch(() => null),
+            sb("learn_results?select=*&order=played_at.desc&limit=100").catch(
+                () => null
+            ),
+        ]);
 
         state.data = {
             family_name:
@@ -541,6 +569,7 @@ async function loadData() {
             chores: chores || [],
             notes: notes || [],
             finance: finance,
+            learnResults: learnResults,
         };
         localStorage.setItem("family_cache", JSON.stringify(state.data));
         dot.classList.add("online");
@@ -919,6 +948,8 @@ function renderChores() {
         "chore-progress"
     ).textContent = `${doneCount} / ${visibleItems.length} selesai`;
 
+    renderLearnStats();
+
     if (!items.length) {
         list.innerHTML = `<div class="empty-state">Belum ada tugas rumah.</div>`;
         return;
@@ -964,6 +995,99 @@ function renderChores() {
         .filter(Boolean);
 
     list.innerHTML = sectionsHtml.join("");
+}
+
+function formatPlayedAt(unixSec) {
+    if (!unixSec) return "-";
+    const d = new Date(Number(unixSec) * 1000);
+    if (Number.isNaN(d.getTime())) return "-";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(
+        d.getHours()
+    )}:${pad(d.getMinutes())}`;
+}
+
+function renderLearnStats() {
+    const sec = $("learn-stats-section");
+    const list = $("learn-stats-list");
+    if (!sec || !list) return;
+
+    const parent = isParent();
+    const raw = state.data?.learnResults;
+
+    if (raw === null || raw === undefined) {
+        if (!parent) {
+            sec.classList.add("hidden");
+            return;
+        }
+        sec.classList.remove("hidden");
+        $("learn-stat-rounds").textContent = "0";
+        $("learn-stat-passed").textContent = "0";
+        $("learn-stat-avg").textContent = "0%";
+        list.innerHTML = `<div class="empty-state">Tabel <b>learn_results</b> belum dibuat di Supabase SQL Editor.</div>`;
+        return;
+    }
+
+    sec.classList.remove("hidden");
+    const myLower = state.name.toLowerCase();
+    const items = raw.filter((it) => {
+        const who = String(it.member_name || "")
+            .trim()
+            .toLowerCase();
+        return parent
+            ? state.choreFilter === "all" ||
+                  who === state.choreFilter.toLowerCase()
+            : who === myLower;
+    });
+
+    const rounds = items.length;
+    const passed = items.filter((it) => Boolean(it.passed)).length;
+    let sumScore = 0;
+    let sumTotal = 0;
+    for (const it of items) {
+        sumScore += Number(it.score || 0);
+        sumTotal += Number(it.total || 0);
+    }
+    const avg = sumTotal > 0 ? Math.round((sumScore / sumTotal) * 100) : 0;
+
+    $("learn-stat-rounds").textContent = String(rounds);
+    $("learn-stat-passed").textContent = String(passed);
+    $("learn-stat-avg").textContent = `${avg}%`;
+
+    if (!items.length) {
+        list.innerHTML = `<div class="empty-state">Belum ada riwayat Challenge Belajar.</div>`;
+        return;
+    }
+
+    list.innerHTML = items
+        .slice(0, 15)
+        .map((it) => {
+            const ok = Boolean(it.passed);
+            return `
+    <div class="item-card">
+      <div class="item-body">
+        <div class="item-title">
+          <span class="badge ${ok ? "lulus" : "darurat"}">${
+                ok ? "✓ Lulus" : "Ulangi"
+            }</span>
+          ${esc(gameLabel(it.mode))}
+        </div>
+        <div class="item-meta">${esc(it.member_name)} • Skor ${Number(
+                it.score
+            )}/${Number(it.total)} • ${formatPlayedAt(it.played_at)}</div>
+      </div>
+      ${
+          parent
+              ? `<div class="item-actions">${renderDeleteBtn(
+                    "deleteLearnResult",
+                    it.id
+                )}</div>`
+              : ""
+      }
+    </div>
+  `;
+        })
+        .join("");
 }
 
 function renderNotes() {
@@ -1205,6 +1329,13 @@ window.deleteChore = async (id) => {
     if (!isParent()) return;
     if (state.editing.chore === id) cancelChoreEdit();
     await sb(`chore_items?id=eq.${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+    loadData();
+};
+window.deleteLearnResult = async (id) => {
+    if (!isParent()) return;
+    await sb(`learn_results?id=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
     loadData();

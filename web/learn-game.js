@@ -466,6 +466,20 @@
 
         const box = el("game-challenge-result");
         box.classList.remove("hidden");
+
+        // Catat hasil ke statistik (gagal tidak menghalangi status challenge)
+        if (typeof game.challenge.onFinish === "function") {
+            try {
+                await game.challenge.onFinish({
+                    mode: game.mode,
+                    age: m.age,
+                    score: game.score,
+                    total: m.questions,
+                    passed,
+                });
+            } catch {}
+        }
+
         if (!passed) {
             box.className = "game-challenge-result no";
             box.textContent = `Challenge belum selesai. Butuh minimal skor ${m.pass}. Ayo main lagi!`;
