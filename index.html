@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Keluarga" />
+  <title>Keluarga Kita</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body>
+  <!-- Layar Login -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-icon">🏠</div>
+      <h1>Keluarga Kita</h1>
+      <p class="muted">Masukkan nama untuk masuk</p>
+      <form id="login-form">
+        <label class="field">
+          <span>Nama Panggilan</span>
+          <input type="text" id="login-name" placeholder="Nama panggilan" autocomplete="off" required />
+        </label>
+        <div id="login-error" class="error-msg hidden"></div>
+        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Aplikasi Utama -->
+  <div id="app-screen" class="app-screen hidden">
+    <header class="topbar">
+      <div>
+        <h1 id="family-title">Keluarga Kita</h1>
+        <small id="user-badge" class="muted"></small>
+      </div>
+      <div class="topbar-actions">
+        <span id="sync-dot" class="sync-dot" title="Status Sinkronisasi"></span>
+        <button id="btn-settings" class="icon-btn" title="Pengaturan">⚙️</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- TAB BELANJA -->
+      <section id="tab-shopping" class="tab-panel">
+        <form id="form-shopping" class="card add-form">
+          <div class="form-row">
+            <input type="text" id="shop-name" placeholder="Tambah barang belanja..." required />
+            <input type="text" id="shop-qty" placeholder="Jumlah (opsional)" class="qty-input" />
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-shop" class="btn btn-primary btn-block">+ Tambah Belanjaan</button>
+            <button type="button" id="btn-cancel-shop" class="btn btn-secondary hidden">Batal</button>
+          </div>
+        </form>
+
+        <div class="section-head">
+          <h2>Daftar Belanja</h2>
+          <button id="btn-clear-shop" class="btn-link">Hapus yang selesai</button>
+        </div>
+        <div id="shopping-list" class="list"></div>
+      </section>
+
+      <!-- TAB KEUANGAN -->
+      <section id="tab-finance" class="tab-panel hidden">
+        <div class="summary-grid">
+          <div class="summary-box">
+            <div class="summary-label">Pemasukan Bulan Ini</div>
+            <div id="fin-in" class="summary-val val-in">Rp 0</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-label">Pengeluaran Bulan Ini</div>
+            <div id="fin-out" class="summary-val val-out">Rp 0</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-label">Selisih Bulan Ini</div>
+            <div id="fin-bal" class="summary-val val-bal">Rp 0</div>
+          </div>
+        </div>
+
+        <form id="form-finance" class="card add-form">
+          <div class="form-row">
+            <select id="fin-type" class="qty-input">
+              <option value="out">Pengeluaran</option>
+              <option value="in">Pemasukan</option>
+            </select>
+            <input type="number" id="fin-amount" inputmode="numeric" min="1" placeholder="Nominal (Rp)" required />
+          </div>
+          <input type="text" id="fin-title" placeholder="Keterangan (cth: Beli gas, Listrik, Gaji)" required />
+          <div class="form-row">
+            <select id="fin-cat">
+              <option value="Dapur/Makan">Dapur/Makan</option>
+              <option value="Tagihan">Tagihan</option>
+              <option value="Transport">Transport</option>
+              <option value="Kesehatan">Kesehatan</option>
+              <option value="Gaji/Masuk">Gaji/Masuk</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+            <input type="date" id="fin-date" required />
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-fin" class="btn btn-primary btn-block">+ Catat Keuangan</button>
+            <button type="button" id="btn-cancel-fin" class="btn btn-secondary hidden">Batal</button>
+          </div>
+        </form>
+
+        <div class="section-head">
+          <h2>Laporan Per Tanggal</h2>
+        </div>
+        <div class="card add-form range-card">
+          <div class="form-row">
+            <span class="range-tag">Dari Tanggal</span>
+            <input type="date" id="fin-date-start" />
+          </div>
+          <div class="form-row">
+            <span class="range-tag">Sampai Tanggal</span>
+            <input type="date" id="fin-date-end" />
+          </div>
+          <div class="summary-grid range-summary">
+            <div class="summary-box sub-box">
+              <div class="summary-label">Pemasukan</div>
+              <div id="fin-range-in" class="summary-val val-in">Rp 0</div>
+            </div>
+            <div class="summary-box sub-box">
+              <div class="summary-label">Pengeluaran</div>
+              <div id="fin-range-out" class="summary-val val-out">Rp 0</div>
+            </div>
+            <div class="summary-box sub-box">
+              <div class="summary-label">Selisih</div>
+              <div id="fin-range-bal" class="summary-val val-bal">Rp 0</div>
+            </div>
+          </div>
+        </div>
+        <div id="finance-list" class="list"></div>
+      </section>
+
+      <!-- TAB JADWAL -->
+      <section id="tab-schedule" class="tab-panel hidden">
+        <form id="form-schedule" class="card add-form">
+          <input type="text" id="sched-title" placeholder="Judul jadwal / tagihan..." required />
+          <div class="form-row">
+            <select id="sched-repeat">
+              <option value="sekali">Sekali (Tanggal tertentu)</option>
+              <option value="harian">Harian (Setiap hari)</option>
+              <option value="mingguan">Mingguan (Setiap minggu)</option>
+              <option value="bulanan">Bulanan (Setiap bulan)</option>
+            </select>
+            <input type="time" id="sched-time" class="qty-input" />
+          </div>
+          <div id="sched-when-row" class="form-row">
+            <input type="date" id="sched-date" required />
+            <select id="sched-weekday" class="hidden">
+              <option value="1">Setiap Senin</option>
+              <option value="2">Setiap Selasa</option>
+              <option value="3">Setiap Rabu</option>
+              <option value="4">Setiap Kamis</option>
+              <option value="5">Setiap Jumat</option>
+              <option value="6">Setiap Sabtu</option>
+              <option value="0">Setiap Minggu</option>
+            </select>
+            <select id="sched-monthday" class="hidden"></select>
+          </div>
+          <div class="form-row">
+            <select id="sched-cat">
+              <option value="Acara">Acara</option>
+              <option value="Tagihan">Tagihan</option>
+              <option value="Antar-Jemput">Antar-Jemput</option>
+              <option value="Kesehatan">Kesehatan</option>
+            </select>
+            <input type="text" id="sched-note" placeholder="Catatan singkat..." />
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-sched" class="btn btn-primary btn-block">+ Simpan Jadwal</button>
+            <button type="button" id="btn-cancel-sched" class="btn btn-secondary hidden">Batal</button>
+          </div>
+        </form>
+
+        <div class="section-head">
+          <h2>Jadwal Keluarga</h2>
+        </div>
+        <div class="card tugas-toolbar">
+          <div class="filter-chips" id="schedule-filters">
+            <button type="button" class="chip active" data-filter="all">Semua</button>
+            <button type="button" class="chip" data-filter="harian">Harian</button>
+            <button type="button" class="chip" data-filter="mingguan">Mingguan</button>
+            <button type="button" class="chip" data-filter="bulanan">Bulanan</button>
+            <button type="button" class="chip" data-filter="sekali">Sekali</button>
+          </div>
+        </div>
+        <div id="schedule-list" class="tugas-board"></div>
+      </section>
+
+      <!-- TAB TUGAS RUMAH -->
+      <section id="tab-chores" class="tab-panel hidden">
+        <form id="form-chore" class="card add-form">
+          <input type="text" id="chore-title" placeholder="Tugas rumah (cth: Cuci piring)" required />
+          <div class="form-row">
+            <select id="chore-assignee" required></select>
+            <select id="chore-repeat" class="qty-input">
+              <option value="harian">Harian (Setiap hari)</option>
+              <option value="mingguan">Mingguan (Setiap minggu)</option>
+              <option value="bulanan">Bulanan (Setiap bulan)</option>
+              <option value="sekali">Sekali (Tanggal tertentu)</option>
+            </select>
+          </div>
+          <div id="chore-when-row" class="form-row hidden">
+            <input type="date" id="chore-date" class="hidden" />
+            <select id="chore-weekday" class="hidden">
+              <option value="1">Setiap Senin</option>
+              <option value="2">Setiap Selasa</option>
+              <option value="3">Setiap Rabu</option>
+              <option value="4">Setiap Kamis</option>
+              <option value="5">Setiap Jumat</option>
+              <option value="6">Setiap Sabtu</option>
+              <option value="0">Setiap Minggu</option>
+            </select>
+            <select id="chore-monthday" class="hidden"></select>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-chore" class="btn btn-primary btn-block">+ Tambah Tugas</button>
+            <button type="button" id="btn-cancel-chore" class="btn btn-secondary hidden">Batal</button>
+          </div>
+        </form>
+
+        <div class="section-head">
+          <h2 id="chore-heading">Tugas Rumah</h2>
+        </div>
+
+        <button type="button" id="btn-open-game" class="game-cta">
+          <span class="game-cta-icon">🎮</span>
+          <span class="game-cta-text">
+            <strong>Game Belajar (Umur 6 Tahun)</strong>
+            <small>Berhitung, huruf, membaca &amp; hitung benda</small>
+          </span>
+          <span class="game-cta-arrow">›</span>
+        </button>
+
+        <div class="card tugas-toolbar">
+          <div class="tugas-stats">
+            <span id="chore-progress" class="badge">0 / 0 selesai</span>
+          </div>
+          <div class="filter-chips" id="chore-filters"></div>
+          <div class="filter-chips" id="chore-repeat-filters">
+            <button type="button" class="chip active" data-repeat="all">Semua Jadwal</button>
+            <button type="button" class="chip" data-repeat="harian">Harian</button>
+            <button type="button" class="chip" data-repeat="mingguan">Mingguan</button>
+            <button type="button" class="chip" data-repeat="bulanan">Bulanan</button>
+            <button type="button" class="chip" data-repeat="sekali">Sekali</button>
+          </div>
+        </div>
+
+        <div id="chore-list" class="tugas-board"></div>
+      </section>
+
+      <!-- TAB INFO PENTING -->
+      <section id="tab-notes" class="tab-panel hidden">
+        <form id="form-note" class="card add-form">
+          <div class="form-row">
+            <input type="text" id="note-title" placeholder="Judul (cth: ID PLN / Alergi)" required />
+            <select id="note-cat" class="qty-input">
+              <option value="Rumah">Rumah</option>
+              <option value="Darurat">Darurat</option>
+              <option value="Kesehatan">Kesehatan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <textarea id="note-content" rows="3" placeholder="Tulis detail info penting di sini..." required></textarea>
+          <div class="form-actions">
+            <button type="submit" id="btn-submit-note" class="btn btn-primary btn-block">+ Simpan Info</button>
+            <button type="button" id="btn-cancel-note" class="btn btn-secondary hidden">Batal</button>
+          </div>
+        </form>
+
+        <div class="section-head">
+          <h2>Catatan &amp; Info Penting</h2>
+        </div>
+        <div id="note-list" class="list"></div>
+      </section>
+    </main>
+
+    <!-- Navigasi Bawah (5 Tab Ramah Keluarga) -->
+    <nav id="bottom-nav" class="bottom-nav">
+      <button class="nav-btn active" data-tab="shopping">
+        <span class="nav-icon">🛒</span>
+        <span>Belanja</span>
+      </button>
+      <button class="nav-btn" data-tab="finance">
+        <span class="nav-icon">💰</span>
+        <span>Keuangan</span>
+      </button>
+      <button class="nav-btn" data-tab="schedule">
+        <span class="nav-icon">📅</span>
+        <span>Jadwal</span>
+      </button>
+      <button class="nav-btn" data-tab="chores">
+        <span class="nav-icon">🧹</span>
+        <span>Tugas</span>
+      </button>
+      <button class="nav-btn" data-tab="notes">
+        <span class="nav-icon">📌</span>
+        <span>Info</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal Pengaturan -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="section-head">
+        <h2>Pengaturan Keluarga</h2>
+        <button id="btn-close-settings" class="icon-btn">✕</button>
+      </div>
+      <form id="form-settings" class="add-form">
+        <label class="field">
+          <span>Nama Keluarga</span>
+          <input type="text" id="set-family-name" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Simpan Pengaturan</button>
+      </form>
+      <hr id="settings-divider" />
+      <p class="muted small-text">
+        <strong>Tips Pasang di HP:</strong><br />
+        • iPhone (Safari): Tekan tombol Bagikan (Share) → <em>Add to Home Screen</em><br />
+        • Android (Chrome): Tekan menu ⋮ → <em>Add to Home screen / Install app</em>
+      </p>
+      <button id="btn-logout" class="btn btn-danger btn-block">Keluar / Ganti Nama</button>
+    </div>
+  </div>
+
+  <!-- Modal Game Belajar -->
+  <div id="game-modal" class="modal hidden">
+    <div class="modal-card game-card">
+      <div class="section-head">
+        <h2>🎮 Game Belajar</h2>
+        <button id="btn-close-game" class="icon-btn">✕</button>
+      </div>
+
+      <!-- Pilih Mode -->
+      <div id="game-menu-pane">
+        <p class="muted small-text" id="game-daily">Belum main hari ini. Yuk mulai!</p>
+        <div id="game-menu" class="game-menu"></div>
+      </div>
+
+      <!-- Bermain -->
+      <div id="game-play" class="hidden">
+        <div class="game-topline">
+          <span class="badge" id="game-mode-title">Game</span>
+          <span class="muted small-text" id="game-progress">Soal 1 / 10</span>
+        </div>
+        <div id="game-prompt" class="game-prompt"></div>
+        <div id="game-visual" class="game-visual"></div>
+        <div id="game-options" class="game-options"></div>
+        <div id="game-feedback" class="game-feedback"></div>
+        <button type="button" id="btn-game-quit" class="btn btn-secondary btn-block">Kembali ke Pilihan Game</button>
+      </div>
+
+      <!-- Hasil -->
+      <div id="game-result" class="hidden">
+        <div class="game-result-box">
+          <div id="game-stars" class="game-stars">⭐⭐⭐</div>
+          <div id="game-score-text" class="game-score-text">Skor 0 dari 10</div>
+          <p id="game-score-note" class="muted"></p>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="btn-game-again" class="btn btn-primary btn-block">Main Lagi</button>
+          <button type="button" id="btn-game-menu" class="btn btn-secondary">Ganti Game</button>
+        </div>
+        <button type="button" id="btn-game-exit" class="btn-link">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+  <script src="./learn-game.js"></script>
+</body>
+
+</html>
