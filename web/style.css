@@ -752,6 +752,36 @@ textarea:focus {
   cursor: default;
 }
 
+/* Variasi soal game */
+.game-opt.group {
+  font-size: 22px;
+  line-height: 1.25;
+  padding: 12px 4px;
+  letter-spacing: -2px;
+}
+
+.game-big-num {
+  font-size: 56px;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1;
+}
+
+.game-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 24px;
+  text-align: left;
+}
+
+.game-compare b {
+  display: inline-block;
+  min-width: 28px;
+  font-size: 18px;
+  color: var(--primary);
+}
+
 .learn-stats-section {
   margin-top: 10px;
 }
