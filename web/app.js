@@ -1678,7 +1678,26 @@ $("form-settings").addEventListener("submit", async (e) => {
 
 // Init
 if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    // Reload sekali saat service worker versi baru mengambil alih
+    let swReloaded = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || swReloaded) return;
+        swReloaded = true;
+        window.location.reload();
+    });
+
+    navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+            const checkUpdate = () => reg.update().catch(() => {});
+            checkUpdate();
+            // iPhone/Android: app sering hanya di-resume, jadi cek saat kembali dibuka
+            document.addEventListener("visibilitychange", () => {
+                if (!document.hidden) checkUpdate();
+            });
+        })
+        .catch(() => {});
 }
 
 (async function init() {

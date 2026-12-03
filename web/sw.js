@@ -1,4 +1,4 @@
-const CACHE_NAME = "keluarga-v18";
+const CACHE_NAME = "keluarga-v19";
 const SHELL_FILES = [
     "./",
     "./index.html",
@@ -10,8 +10,15 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener("install", (e) => {
+    // cache: "reload" agar tidak mengambil file lama dari HTTP cache browser
     e.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_FILES))
+        caches
+            .open(CACHE_NAME)
+            .then((cache) =>
+                cache.addAll(
+                    SHELL_FILES.map((u) => new Request(u, { cache: "reload" }))
+                )
+            )
     );
     self.skipWaiting();
 });
@@ -39,22 +46,22 @@ self.addEventListener("fetch", (e) => {
     ) {
         return;
     }
+    if (e.request.method !== "GET") return;
+
+    // Network-first: selalu ambil versi terbaru, cache hanya untuk offline
     e.respondWith(
-        caches.match(e.request).then((cached) => {
-            return (
-                cached ||
-                fetch(e.request)
-                    .then((res) => {
-                        if (e.request.method === "GET" && res.ok) {
-                            const copy = res.clone();
-                            caches
-                                .open(CACHE_NAME)
-                                .then((c) => c.put(e.request, copy));
-                        }
-                        return res;
-                    })
-                    .catch(() => caches.match("./index.html"))
-            );
-        })
+        fetch(e.request, { cache: "no-cache" })
+            .then((res) => {
+                if (res.ok && url.origin === self.location.origin) {
+                    const copy = res.clone();
+                    caches.open(CACHE_NAME).then((c) => c.put(e.request, copy));
+                }
+                return res;
+            })
+            .catch(() =>
+                caches
+                    .match(e.request)
+                    .then((cached) => cached || caches.match("./index.html"))
+            )
     );
 });
